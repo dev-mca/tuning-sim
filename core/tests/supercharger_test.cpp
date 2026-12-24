@@ -112,8 +112,31 @@ TEST_CASE("the whine contains its fundamental and overtones, but nothing between
     const double fundamental = amplitude(1200.0);
     CHECK(fundamental ==
           doctest::Approx(static_cast<double>(acoustic::ChargerSound::kWhineGain)).epsilon(0.05));
-    CHECK(amplitude(2400.0) == doctest::Approx(fundamental / 2.0).epsilon(0.05));
+    CHECK(amplitude(2400.0) == doctest::Approx(fundamental / 4.0).epsilon(0.05));
     CHECK(amplitude(1800.0) < 0.01 * fundamental);
+}
+
+TEST_CASE("the whine is audible, but the exhaust stays the loudest part") {
+    const auto level = [](const EngineDefinition& engine) {
+        const std::vector<float> samples =
+            renderBoostSound(engine, BlowOffType::Recirculating, kSampleRate, 1);
+        double sum = 0.0;
+        for (const float sample : samples) {
+            sum += static_cast<double>(sample) * static_cast<double>(sample);
+        }
+        return std::sqrt(sum / static_cast<double>(samples.size()));
+    };
+    for (const std::string id : {"i6_30_roots", "v8_62_supercharged"}) {
+        CAPTURE(id);
+        EngineDefinition engine = test::loadEngine(id).definition;
+        const double mixed = level(engine);
+        engine.supercharger->displacement->lobesPerRotor = 0; // no delivery pulses, no whine
+        const double exhaust = level(engine);
+        const double whine = std::sqrt(std::max(mixed * mixed - exhaust * exhaust, 0.0));
+        MESSAGE(id << " whine / exhaust RMS " << whine / exhaust);
+        CHECK(whine > 0.15 * exhaust);
+        CHECK(whine < 0.8 * exhaust);
+    }
 }
 
 TEST_CASE("every supercharged engine renders without clipping") {

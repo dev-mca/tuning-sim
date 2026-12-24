@@ -45,8 +45,9 @@ public:
     static constexpr float kSurgeLow_Hz = 250.0F;
     static constexpr float kSurgeHigh_Hz = 1800.0F;
     static constexpr float kWhistleGain = 0.0035F;
-    static constexpr float kWhineGain = 0.03F;
-    /// Overtones of the whine; the delivery pulses of the rotors are saw-tooth like.
+    /// Clearly audible, but below the exhaust: the engine must stay recognisable.
+    static constexpr float kWhineGain = 0.009F;
+    /// Overtones of the whine; amplitude 1/n^2, helical rotors deliver softly.
     static constexpr int kWhineHarmonics = 5;
     static constexpr float kWhistleNoiseGain = 0.007F;
     static constexpr float kBlowOffGain = 0.05F;

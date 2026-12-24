@@ -60,7 +60,7 @@ void ChargerSound::reset() noexcept {
 }
 
 float ChargerSound::whineTone(double frequency_Hz) noexcept {
-    // Additive saw tooth: only harmonics below the band limit, so nothing aliases (§6.6).
+    // Additive synthesis: only harmonics below the band limit, so nothing aliases (§6.6).
     const double sampleRate = static_cast<double>(sampleRate_);
     whinePhase_ += frequency_Hz / sampleRate;
     whinePhase_ -= std::floor(whinePhase_);
@@ -69,7 +69,7 @@ float ChargerSound::whineTone(double frequency_Hz) noexcept {
         if (harmonic * frequency_Hz > kHighestPartialShare * sampleRate) {
             break;
         }
-        tone += std::sin(2.0 * std::numbers::pi * harmonic * whinePhase_) / harmonic;
+        tone += std::sin(2.0 * std::numbers::pi * harmonic * whinePhase_) / (harmonic * harmonic);
     }
     return static_cast<float>(tone);
 }
