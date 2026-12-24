@@ -22,6 +22,11 @@
     "ivo": 350,
     "ivc": 590
   },
+  "valves": {
+    "_assumption": "Typical four-valve head for an 84 mm bore: intake about 38 %, exhaust about 33 % of the bore, lift about 0.3 d. Used by the 0D cylinder model (research.md §7.4).",
+    "intake": { "count": 2, "diameter_m": 0.032, "maxLift_m": 0.0095, "dischargeCoefficient": 0.65 },
+    "exhaust": { "count": 2, "diameter_m": 0.028, "maxLift_m": 0.0090, "dischargeCoefficient": 0.65 }
+  },
   "idle_rpm": 750,
   "revLimit_rpm": 7000,
   "revLimitHysteresis_rpm": 100,
@@ -111,13 +116,15 @@
     "collectorDiameter_m": 0.050,
     "mergeGroups": true,
     "tailpipeLength_m": 1.8,
-    "tailpipeDiameter_m": 0.065
+    "tailpipeDiameter_m": 0.065,
+    "pulses": "tables/i6_30_na/exhaustPulses.json"
   },
   "tables": {
     "ve": "tables/i6_30_na/ve.json",
     "lambdaTarget": "tables/i6_30_na/lambdaTarget.json",
     "ignition": "tables/i6_30_na/ignition.json",
-    "ignitionMbt": "tables/i6_30_na/ignitionMbt.json"
+    "ignitionMbt": "tables/i6_30_na/ignitionMbt.json",
+    "headerGain": "tables/i6_30_na/headerGain.json"
   },
-  "_tables": "Paths relative to shared/. ve, lambdaTarget and ignition are the ECU tune; ignitionMbt is a property of the engine model, not of the ECU."
+  "_tables": "Paths relative to shared/. ve, lambdaTarget and ignition are the ECU tune; ignitionMbt and headerGain (generated from the 0D model, research.md §7.6a) are properties of the engine, not of the ECU."
 }

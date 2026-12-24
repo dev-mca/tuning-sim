@@ -1,14 +1,14 @@
 """Data of the 0D model: what the engine JSON provides plus marked assumptions.
 
 The engine definition (shared/engines/<id>.json) has bore, stroke, conrod length, compression
-ratio and valve timing, but no valve sizes, lift or flow coefficients. Those are assumed here
-(typical four-valve head for an 84 mm bore) and marked [assumption]. A proposal to move them
-into the engine JSON is in docs/adr/0010-zero-d-cylinder-model.md.
+ratio, valve timing and valve sizes. Combustion and wall heat are assumed here and marked
+[assumption].
 """
 
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from tuning_lab.engine_definition import EngineDefinition, load_engine
 from tuning_lab.paths import engine_path
@@ -50,14 +50,13 @@ class ValveGeometry:
     """C_d, research.md §7.4 gives 0.6-0.7; taken as constant over lift and direction."""
 
 
-# [assumption] Typical four-valve head for B = 84 mm: two intake valves of 32 mm and two exhaust
-# valves of 28 mm (intake about 38 % of the bore, exhaust about 33 %), max lift about 0.3 d.
-DEFAULT_INTAKE_VALVES = ValveGeometry(
-    count=2, diameter_m=0.032, max_lift_m=0.0095, discharge_coefficient=0.65
-)
-DEFAULT_EXHAUST_VALVES = ValveGeometry(
-    count=2, diameter_m=0.028, max_lift_m=0.0090, discharge_coefficient=0.65
-)
+def _valves_from_dict(valves: dict[str, Any]) -> ValveGeometry:
+    return ValveGeometry(
+        count=int(valves["count"]),
+        diameter_m=float(valves["diameter_m"]),
+        max_lift_m=float(valves["maxLift_m"]),
+        discharge_coefficient=float(valves["dischargeCoefficient"]),
+    )
 
 
 @dataclass(frozen=True)
@@ -105,8 +104,8 @@ class ZeroDEngine:
     definition: EngineDefinition
     geometry: CylinderGeometry
     valve_timing: ValveTiming
-    intake_valves: ValveGeometry = DEFAULT_INTAKE_VALVES
-    exhaust_valves: ValveGeometry = DEFAULT_EXHAUST_VALVES
+    intake_valves: ValveGeometry
+    exhaust_valves: ValveGeometry
     combustion: CombustionAssumptions = field(default_factory=CombustionAssumptions)
     heat_transfer: HeatTransferAssumptions = field(default_factory=HeatTransferAssumptions)
 
@@ -136,4 +135,6 @@ def load_zero_d_engine(path: Path | None = None) -> ZeroDEngine:
             intake_open_deg=float(timing["ivo"]),
             intake_close_deg=float(timing["ivc"]),
         ),
+        intake_valves=_valves_from_dict(data["valves"]["intake"]),
+        exhaust_valves=_valves_from_dict(data["valves"]["exhaust"]),
     )

@@ -439,8 +439,24 @@ Massenstrom durch Ein- und Auslassventil mit der Blendengleichung (§2.5), Fläc
 ### 7.5 Kopplung an die Akustik
 Der Auslassmassenstrom ṁ_out,k(t) jedes Zylinders ersetzt den synthetischen Impuls aus §6.2 als Quellsignal des Wellenleiters (ggf. Schallschnelle/Druck daraus ableiten). Damit hängt der Klang automatisch von Last, Zündung, Steuerzeiten und Drehzahl ab. Das Drehmoment ergibt sich aus ∮ p dV und kann mit dem MVM verglichen werden.
 
+**Umsetzung (ADR 0018):** Im Rohr ohne Reflexion gilt p = c · ṁ / A, der Massenstrom kann den Wellenleiter also direkt speisen. Das Lab speichert die normierte Form von EVO bis EVC über Drehzahl und Last. Bei Volllast dominiert der Blow-down direkt nach EVO, bei Teillast das Ausschieben durch den Kolben. **Aufsteilung:** Der Wellenberg läuft schneller als der Fuss (c + (γ+1)/2 · u). Auf einigen Metern Rohr gewinnt er grob 1–1,5 ms (Schätzung), die Front wird steil und der Klang hell. Modell: Der Wert v kommt um 1,2 ms · v früher an, begrenzt, damit die Front keine Sprungstelle wird.
+
 ### 7.6 1D-Gasdynamik (optional)
 Für Krümmerabstimmung (Resonanzaufladung) die eindimensionalen Euler-Gleichungen in Rohren, z. B. mit einem Finite-Volumen-Verfahren (Lax-Wendroff, MacCormack oder HLL). Aufwendig, deutlich teurer als Wellenleiter, nur bei Bedarf.
+
+### 7.6a Krümmerabstimmung mit linearen Druckwellen (Umsetzung, ADR 0018)
+Statt der Euler-Gleichungen rechnet `zero_d/primary_pipe.py` mit zwei gegenläufigen Wellen im Primärrohr. Der Auslasspuls läuft zum Sammler und kommt dort mit umgekehrtem Vorzeichen zurück, als Unterdruckwelle:
+
+  r = (A − A_übrige) / (A + A_übrige)   (3 Rohre à 40 mm in ein 50-mm-Rohr: r ≈ −0,56)
+  t_zurück = 2 L / c,   Δθ = ω · t_zurück
+
+Kommt die Unterdruckwelle während der Ventilüberschneidung an, saugt sie Restgas aus dem Zylinder und es passt mehr Frischluft hinein. Kommt sie zu früh, trifft bei der Überschneidung schon wieder Überdruck ein. Im Modell am besten bei Δθ ≈ 80–95°, am schlechtesten bei 45–57°. Lange Rohre helfen deshalb bei tieferen Drehzahlen als kurze.
+
+Das MVM übernimmt den Effekt als Tabelle G(N, L) = Luftmasse mit Wellen / ohne Wellen:
+
+  VE = VE_Tabelle(N, p_m) · ( 1 + min(p_m/p_amb, 1) · ( G(N, L) / G(N, L_Serie) − 1 ) )
+
+Grössenordnung: −3 bis +5 % Luftmasse bei Volllast.
 
 ---
 

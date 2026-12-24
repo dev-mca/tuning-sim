@@ -212,6 +212,16 @@ const SERVER_SAMPLES: Sample<ServerMessage> = {
   boostSettings: { v: 1, type: 'boostSettings', payload: boost },
   knockSettings: { v: 1, type: 'knockSettings', payload: knock },
   superchargerSettings: { v: 1, type: 'superchargerSettings', payload: { beltRatio: 2.2 } },
+  exhaustSettings: {
+    v: 1,
+    type: 'exhaustSettings',
+    payload: {
+      primaryLength_m: 0.55,
+      pulseModel: 'classic',
+      stockPrimaryLength_m: 0.55,
+      affectsTorque: true,
+    },
+  },
 };
 
 const sweep: Required<StartSweepPayload> = {
@@ -265,6 +275,13 @@ const CLIENT_SAMPLES: Sample<ClientMessage> = {
     type: 'setSuperchargerSettings',
     id: '22',
     payload: { beltRatio: 2.4 },
+  },
+  getExhaustSettings: { v: 1, type: 'getExhaustSettings', id: '23', payload: {} },
+  setExhaustSettings: {
+    v: 1,
+    type: 'setExhaustSettings',
+    id: '24',
+    payload: { primaryLength_m: 0.95, pulseModel: 'gasDynamics' },
   },
   loadEngine: { v: 1, type: 'loadEngine', id: '20', payload: { id: 'i6_30_turbo' } },
 };

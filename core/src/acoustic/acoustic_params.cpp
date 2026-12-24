@@ -47,6 +47,11 @@ SoundTarget soundTargetFor(const AcousticParams& params) noexcept {
     target.speed_rpm = std::max(0.0, radSToRpm(params.speed_rad_s));
     target.afterburnRate = static_cast<float>(std::clamp(params.afterburnRate, 0.0, 1.0));
     target.charger = chargerTargetFor(params);
+    target.primaryScale = params.primaryScale;
+    target.gasDynamicPulses = params.gasDynamicPulses;
+    // Without combustion there is no blow-down, only the piston pushes gas out: that is what
+    // the shapes look like at the lowest load.
+    target.pulseLoad = params.fuelCut ? 0.0F : static_cast<float>(params.manifoldPressureRatio);
     const float tone = params.turbo ? kTurbineBrightness : 1.0F;
     if (params.fuelCut || !std::isfinite(params.lambda)) {
         target.load = 0.0F; // PulseSource keeps a minimum amplitude for the pumping pulses

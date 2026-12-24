@@ -7,8 +7,10 @@
 #include "domain/dyno/dyno.hpp"
 #include "domain/ecu/ecu.hpp"
 #include "domain/engine/engine_definition.hpp"
+#include "domain/engine/exhaust_settings.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace simcore {
@@ -17,6 +19,9 @@ struct SoundSweepOptions {
     SweepParameters sweep;
     /// Added to every cell of the ignition table (negative = retarded), deg.
     double ignitionOffset_deg = 0.0;
+    /// Another exhaust manifold; none = stock.
+    std::optional<double> primaryLength_m;
+    PulseModel pulseModel = PulseModel::Classic;
     std::uint32_t sampleRate = 48000;
     std::uint32_t seed = 1;
 };

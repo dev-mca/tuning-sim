@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "type": "setExhaustSettings",
+  "id": "7",
+  "payload": {
+    "primaryLength_m": 0.95,
+    "pulseModel": "gasDynamics"
+  }
+}

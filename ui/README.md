@@ -32,7 +32,8 @@ throttle for the 2-step; release to launch. The 'Gearbox · roller dyno' panel s
 `E`/`Q` and presses the clutch with `C` and the brake with `B` (ADR 0015); 1st gear, hold `C`, floor it, release `C`
 launches the car. 'Roller run' in the dyno panel measures power at the wheels.
 The engine list at the top loads another engine; turbo engines add the 'Boost' panel (ADR 0016),
-supercharged ones the 'Supercharger' panel with the pulley slider (ADR 0017).
+supercharged ones the 'Supercharger' panel with the pulley slider (ADR 0017). The
+'Exhaust header' panel sets the primary length and the pulse model of the sound (ADR 0018).
 
 ## Structure (iterations 5 and 6, ADR 0005/0006)
 

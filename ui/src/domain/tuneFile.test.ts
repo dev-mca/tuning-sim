@@ -232,3 +232,13 @@ describe('supercharger pulley in tune files', () => {
     expect(() => parseTuneFile(JSON.stringify(broken))).toThrow(/supercharger settings/);
   });
 });
+
+describe('exhaust header in tune files', () => {
+  it('survives a round trip and is checked when loading', () => {
+    const exhaust = { primaryLength_m: 0.95, pulseModel: 'gasDynamics' } as const;
+    const tune = createTuneFile('i6', [], new Date(0), { exhaust });
+    expect(parseTuneFile(JSON.stringify(tune)).exhaust).toEqual(exhaust);
+    const broken = { ...tune, exhaust: { primaryLength_m: 0.95, pulseModel: 'magic' } };
+    expect(() => parseTuneFile(JSON.stringify(broken))).toThrow(/exhaust settings/);
+  });
+});

@@ -31,6 +31,10 @@ public:
 
     void reset() noexcept;
 
+    /// Length of all primaries relative to the layout (another exhaust manifold). Change it
+    /// slowly: the pipes then stretch like a trombone instead of clicking.
+    void setPrimaryScale(double scale) noexcept;
+
     /// One sample: per-cylinder source pressures in, radiated stereo sound out.
     StereoSample process(std::span<const float> cylinderSources) noexcept;
 
@@ -38,6 +42,7 @@ public:
 
     static constexpr float kValveReflection = 0.6F; // mostly closed valve, lossy
     static constexpr float kPipeGain = 0.985F;      // wall friction and heat loss per pass
+    static constexpr double kMaxPrimaryScale = 5.0;
     static constexpr float kPipeLossCutoffHz = 9000.0F;
 
 private:
@@ -49,9 +54,11 @@ private:
     };
 
     struct Pipe {
-        Pipe(const PipeSpec& spec, float sampleRate);
+        /// The buffers have room for `maxScale` times the length.
+        Pipe(const PipeSpec& spec, float sampleRate, double maxScale = 1.0);
         DelayLine downstreamWave; // travels from the upstream end to the downstream end
         DelayLine upstreamWave;   // travels back
+        double nominalDelaySamples;
         double delaySamples;
         float area_m2;
         OnePoleLowpass downstreamLoss;

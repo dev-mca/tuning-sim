@@ -40,6 +40,7 @@ private:
     [[nodiscard]] Table2D* findEditableTable(const std::string& tableId);
     void startRollerRun(const IncomingCommand& incoming, const StartRollerRun& command);
     void advance();
+    [[nodiscard]] ExhaustSettingsData exhaustSettingsData();
     void sendProgress(double progress, double rpm);
     void publish(const SimulationState& state, const DrivetrainState& drivetrain);
 
@@ -50,6 +51,7 @@ private:
     CarSimulation car_; // the car on the roller dyno; in neutral the engine revs freely
     std::vector<TableDescriptor> tables_;
     double pedal_ = 0.0;
+    ExhaustSettings exhaust_;   // starts with the stock manifold
     bool launchSwitch_ = false; // launch button as sent by the UI (ignored during dyno runs)
     std::optional<SweepRun> sweep_;
     std::optional<RollerRun> roller_;

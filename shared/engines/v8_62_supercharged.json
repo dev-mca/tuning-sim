@@ -38,6 +38,21 @@
     "ivo": 350,
     "ivc": 590
   },
+  "valves": {
+    "_assumption": "Pushrod head with two large valves per cylinder (research.md §7.4).",
+    "intake": {
+      "count": 1,
+      "diameter_m": 0.054,
+      "maxLift_m": 0.014,
+      "dischargeCoefficient": 0.65
+    },
+    "exhaust": {
+      "count": 1,
+      "diameter_m": 0.04,
+      "maxLift_m": 0.014,
+      "dischargeCoefficient": 0.65
+    }
+  },
   "idle_rpm": 700,
   "revLimit_rpm": 6500,
   "revLimitHysteresis_rpm": 100,
@@ -174,14 +189,16 @@
     "collectorDiameter_m": 0.065,
     "mergeGroups": false,
     "tailpipeLength_m": 1.8,
-    "tailpipeDiameter_m": 0.065
+    "tailpipeDiameter_m": 0.065,
+    "pulses": "tables/v8_62_supercharged/exhaustPulses.json"
   },
   "tables": {
     "ve": "tables/v8_62_supercharged/ve.json",
     "lambdaTarget": "tables/v8_62_supercharged/lambdaTarget.json",
     "ignition": "tables/v8_62_supercharged/ignition.json",
     "ignitionMbt": "tables/v8_62_supercharged/ignitionMbt.json",
-    "iatIgnitionCorrection": "tables/v8_62_supercharged/iatIgnitionCorrection.json"
+    "iatIgnitionCorrection": "tables/v8_62_supercharged/iatIgnitionCorrection.json",
+    "headerGain": "tables/v8_62_supercharged/headerGain.json"
   },
   "_firingAngles": "Odd cylinders sit in the left bank, even ones in the right. Crossplane: each bank fires at uneven 90/180/270 deg intervals, which is the V8 burble (§1.3).",
   "charging": {

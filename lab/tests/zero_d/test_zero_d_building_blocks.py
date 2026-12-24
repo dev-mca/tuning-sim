@@ -19,9 +19,9 @@ from tuning_lab.zero_d.combustion import (
 from tuning_lab.zero_d.heat_transfer import woschni_coefficient_w_m2_k
 from tuning_lab.zero_d.kinematics import CylinderKinematics
 from tuning_lab.zero_d.parameters import (
-    DEFAULT_INTAKE_VALVES,
     CombustionAssumptions,
     ZeroDEngine,
+    load_zero_d_engine,
 )
 from tuning_lab.zero_d.valves import orifice_mass_flow_kg_s, valve_flow_area_m2, valve_lift_m
 
@@ -142,7 +142,7 @@ def test_valve_lift_handles_the_wrap_at_720_deg() -> None:
 
 
 def test_valve_area_is_limited_by_the_seat() -> None:
-    valve = DEFAULT_INTAKE_VALVES
+    valve = load_zero_d_engine().intake_valves
     seat = valve.count * math.pi / 4.0 * valve.diameter_m**2
     small_lift = 0.001
     assert valve_flow_area_m2(small_lift, valve) == pytest.approx(

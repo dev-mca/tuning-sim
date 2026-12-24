@@ -7,6 +7,7 @@ import { SimStore } from './state/simStore.ts';
 import { StoreContext, useSnapshot } from './state/StoreContext.ts';
 import { BoostPanel } from './ui/boost/BoostPanel.tsx';
 import { KnockPanel } from './ui/boost/KnockPanel.tsx';
+import { ExhaustPanel } from './ui/exhaust/ExhaustPanel.tsx';
 import { SuperchargerPanel } from './ui/boost/SuperchargerPanel.tsx';
 import { ControlBar } from './ui/controls/ControlBar.tsx';
 import { EngineSelect } from './ui/controls/EngineSelect.tsx';
@@ -87,6 +88,7 @@ function Cockpit({ onSourceChange }: { onSourceChange: (kind: SourceKind) => voi
           <BoostPanel />
           <SuperchargerPanel />
           <KnockPanel />
+          <ExhaustPanel />
           <DrivetrainPanel />
         </div>
         <div className="flex min-w-0 flex-col gap-4">

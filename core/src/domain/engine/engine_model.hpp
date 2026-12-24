@@ -75,13 +75,22 @@ public:
     [[nodiscard]] double airMassFlow_kg_s(double speed_rad_s, double manifoldPressure_Pa,
                                           double manifoldTemperature_K) const noexcept;
 
+    /// Mean length of the fitted exhaust primaries (research.md §7.6a).
+    [[nodiscard]] double primaryLength_m() const noexcept { return primaryLength_m_; }
+    void setPrimaryLength_m(double length_m) noexcept { primaryLength_m_ = length_m; }
+
     [[nodiscard]] EngineOutputs evaluate(const OperatingPoint& point) const noexcept;
 
 private:
+    [[nodiscard]] double volumetricEfficiency(double speed_rad_s,
+                                              double manifoldPressure_Pa) const noexcept;
+
     EngineDefinition
         definition_; // own copy: no dangling reference, edits to the ECU tune stay separate
     Table2D trueVe_;
     double displacement_m3_;
+    double stockPrimaryLength_m_;
+    double primaryLength_m_;
 };
 
 } // namespace simcore

@@ -85,6 +85,26 @@ ExhaustGeometry parseExhaustGeometry(const json& exhaust) {
             exhaust.at("tailpipeDiameter_m").get<double>()};
 }
 
+ExhaustPulseShapes parsePulseShapes(const json& data) {
+    ExhaustPulseShapes shapes;
+    shapes.duration_deg = data.at("duration_deg").get<double>();
+    shapes.speedBins_rad_s = convertAll(data.at("rpmBins"), "1/min");
+    shapes.loadBins = data.at("loadBins").get<std::vector<double>>();
+    const json& rows = data.at("values");
+    if (rows.empty() || rows.size() != shapes.speedBins_rad_s.size() * shapes.loadBins.size()) {
+        throw std::runtime_error("exhaust pulses need one row per load and speed bin");
+    }
+    shapes.points = rows.front().size();
+    for (const json& row : rows) {
+        const auto values = row.get<std::vector<float>>();
+        if (values.size() != shapes.points) {
+            throw std::runtime_error("all exhaust pulses need the same number of points");
+        }
+        shapes.values.insert(shapes.values.end(), values.begin(), values.end());
+    }
+    return shapes;
+}
+
 AfterburnParameters parseAfterburn(const json& afterburn) {
     return {afterburn.at("lateCombustionStart_deg").get<double>(),
             afterburn.at("lateCombustionSpan_deg").get<double>(),
@@ -287,6 +307,12 @@ LoadedEngine JsonFileRepository::load(const std::string& engineId) const {
         std::optional<Table2D> boostTarget = loadOptional("boostTarget");
         std::optional<Table2D> wastegateDuty = loadOptional("wastegateDuty");
         std::optional<Table2D> iatCorrection = loadOptional("iatIgnitionCorrection");
+        // Engine property from the 0D model, not shown as an ECU table (research.md §7.6a).
+        std::optional<Table2D> headerGain;
+        if (tables.contains("headerGain")) {
+            headerGain =
+                loadTable(sharedDir_ / tables.at("headerGain").get<std::string>(), false).table;
+        }
 
         EngineDefinition definition{
             data.at("id").get<std::string>(),
@@ -317,7 +343,8 @@ LoadedEngine JsonFileRepository::load(const std::string& engineId) const {
             data.at("accessoryTorque_Nm").get<double>(),
             data.at("exhaust").at("backpressureCoefficient_Pa_s2_per_kg2").get<double>(),
             {loaded[0].table, loaded[1].table, loaded[2].table, loaded[3].table,
-             std::move(boostTarget), std::move(wastegateDuty), std::move(iatCorrection)},
+             std::move(boostTarget), std::move(wastegateDuty), std::move(iatCorrection),
+             std::move(headerGain)},
             parseExhaustGeometry(data.at("exhaust")),
             {rpm(data.at("overrunFuelCut"), "enter_rpm"),
              rpm(data.at("overrunFuelCut"), "exit_rpm"),
@@ -325,6 +352,8 @@ LoadedEngine JsonFileRepository::load(const std::string& engineId) const {
             parseAfterburn(data.at("afterburn")),
             parseDrivetrain(data.at("drivetrain")),
             parseKnock(data.at("knock")),
+            parsePulseShapes(
+                readJson(sharedDir_ / data.at("exhaust").at("pulses").get<std::string>())),
             turbo ? std::optional(parseCharging(*charging)) : std::nullopt,
             charging != data.end() && !turbo ? std::optional(parseSupercharger(*charging))
                                              : std::nullopt};

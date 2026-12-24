@@ -39,6 +39,7 @@ from tuning_lab.zero_d.combustion import burn_duration_deg, burned_fraction
 from tuning_lab.zero_d.heat_transfer import woschni_coefficient_w_m2_k
 from tuning_lab.zero_d.kinematics import RAD_PER_DEG, CylinderKinematics
 from tuning_lab.zero_d.parameters import ZeroDEngine
+from tuning_lab.zero_d.primary_pipe import PrimaryPipe, PrimaryPipeState, sound_speed_m_s
 from tuning_lab.zero_d.valves import (
     DEG_PER_CYCLE,
     orifice_mass_flow_kg_s,
@@ -68,6 +69,8 @@ class ZeroDOperatingPoint:
     intake_temperature_k: float = AMBIENT_TEMPERATURE_K
     exhaust_pressure_pa: float | None = None
     """None: ambient + backpressure from the engine JSON, p = p_amb + k mdot^2 (as the MVM)."""
+    primary_pipe: PrimaryPipe | None = None
+    """Exhaust pipe with pressure waves (research.md §7.6a); None: constant exhaust pressure."""
     fired: bool = True
     """False: motoring, nothing burns (for tests and the polytropic exponent)."""
 
@@ -102,6 +105,7 @@ class CycleTrace:
     burned_fraction: FloatArray
     intake_mass_flow_kg_s: FloatArray
     exhaust_mass_flow_kg_s: FloatArray
+    exhaust_port_pressure_pa: FloatArray
 
 
 @dataclass(frozen=True)
@@ -458,7 +462,12 @@ class _CycleOutcome:
 
 
 def _integrate_cycle(
-    initial: Sequence[float], tab: _CycleTables, bc: _Boundaries, steps: int, step_deg: float
+    initial: Sequence[float],
+    tab: _CycleTables,
+    bc: _Boundaries,
+    steps: int,
+    step_deg: float,
+    pipe: PrimaryPipeState | None,
 ) -> _CycleOutcome:
     """Classic RK4 over one cycle at a fixed step (research.md §9)."""
     y = [*initial[:_DYNAMIC], *([0.0] * (_STATE_SIZE - _DYNAMIC))]
@@ -472,6 +481,9 @@ def _integrate_cycle(
     mdot_in_trace = np.empty(n_nodes)
     mdot_ex_trace = np.empty(n_nodes)
     burned = np.empty(n_nodes)
+    port_pressure = np.empty(n_nodes)
+    mean_exhaust_pressure = bc.exhaust_pressure_pa
+    sound_speed = sound_speed_m_s(bc.exhaust_temperature_k)
     for i in range(steps):
         k = 2 * i
         burn_rate = tab.burn_rate_per_deg_by_step[i]
@@ -480,6 +492,7 @@ def _integrate_cycle(
         mdot_in_trace[i] = mdot_in
         mdot_ex_trace[i] = mdot_ex
         burned[i] = burned_so_far
+        port_pressure[i] = bc.exhaust_pressure_pa
         k2, _, _ = _rhs(k + 1, _advance(y, k1, 0.5 * h), burn_rate, tab, bc)
         k3, _, _ = _rhs(k + 1, _advance(y, k2, 0.5 * h), burn_rate, tab, bc)
         k4, _, _ = _rhs(k + 2, _advance(y, k3, h), burn_rate, tab, bc)
@@ -487,6 +500,12 @@ def _integrate_cycle(
             h / 6.0 * (a + 2.0 * b + 2.0 * c + d) for a, b, c, d in zip(k1, k2, k3, k4, strict=True)
         ]
         y = [value + inc for value, inc in zip(y, increments, strict=True)]
+        if pipe is not None:
+            # Operator splitting: the port pressure is constant during one RK4 step and follows
+            # with the mean valve flow of the step. The step is short against the wave.
+            mean_flow = increments[_EX_NET_MASS] * bc.deg_per_s / h
+            pipe.advance(mean_flow, mean_exhaust_pressure, sound_speed)
+            bc.exhaust_pressure_pa = pipe.port_pressure_pa
         # Gross work: p dV between the BDCs around firing TDC; the step is assigned by its
         # midpoint (dV/dtheta is ~0 at BDC, so the split error is negligible).
         if _in_high_pressure_loop(float(tab.angle_deg[k + 1])):
@@ -498,6 +517,8 @@ def _integrate_cycle(
     mdot_in_trace[steps] = mdot_in
     mdot_ex_trace[steps] = mdot_ex
     burned[steps] = burned_so_far
+    port_pressure[steps] = bc.exhaust_pressure_pa
+    bc.exhaust_pressure_pa = mean_exhaust_pressure
     trace = CycleTrace(
         crank_angle_deg=tab.angle_deg[::2].copy(),
         volume_m3=np.asarray(tab.volume_m3[::2]),
@@ -507,6 +528,7 @@ def _integrate_cycle(
         burned_fraction=burned,
         intake_mass_flow_kg_s=mdot_in_trace,
         exhaust_mass_flow_kg_s=mdot_ex_trace,
+        exhaust_port_pressure_pa=port_pressure,
     )
     return _CycleOutcome(y[:_DYNAMIC], y[_DYNAMIC:], gross_work, trace)
 
@@ -604,6 +626,11 @@ def simulate_cycle(
     state = [m0, m0 * gas.internal_energy_j_kg(point.intake_temperature_k), m0, 0.0, 0.0, 0.0]
     initial_state = state
 
+    pipe = (
+        PrimaryPipeState(point.primary_pipe, step_deg / bc.deg_per_s, exhaust_pressure)
+        if point.primary_pipe is not None
+        else None
+    )
     outcome: _CycleOutcome | None = None
     converged = False
     cycles = 0
@@ -629,7 +656,7 @@ def simulate_cycle(
         bc.reference_gamma = gas.gamma(ivc_temperature)
 
         initial_state = state
-        outcome = _integrate_cycle(state, tab, bc, steps, step_deg)
+        outcome = _integrate_cycle(state, tab, bc, steps, step_deg, pipe)
         state = outcome.state
 
         totals = outcome.totals

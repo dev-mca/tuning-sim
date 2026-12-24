@@ -128,6 +128,7 @@ def run_sweep(
     true_ve: Table2D | None = None,
     sample_step_rpm: float = DEFAULT_SAMPLE_STEP_RPM,
     settle_time_s: float = DEFAULT_SETTLE_TIME_S,
+    primary_length_m: float | None = None,
 ) -> SweepResult:
     """sweep: hold the start speed until settled, then ramp the setpoint (research.md §2.12).
 
@@ -138,6 +139,8 @@ def run_sweep(
         raise ValueError("need speed_to_rpm > speed_from_rpm and rate_rpm_s > 0")
     start = units.rpm_to_rad_s(speed_from_rpm)
     simulation = EngineSimulation(definition, tune, true_ve, initial_speed_rad_s=start)
+    if primary_length_m is not None:
+        simulation.set_primary_length_m(primary_length_m)
     dt = simulation.time_step_s
     controller = SpeedController(definition.inertia_kg_m2)
     torque_filter = LowPassFilter(MEASUREMENT_FILTER_TIME_CONSTANT_S, dt)

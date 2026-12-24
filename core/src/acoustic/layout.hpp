@@ -1,5 +1,7 @@
 #pragma once
 
+#include "acoustic/pulse_shapes.hpp"
+
 #include <array>
 #include <string_view>
 #include <vector>
@@ -44,7 +46,8 @@ struct LayoutSpec {
     std::vector<CylinderSpec> cylinders;
     std::vector<GroupSpec> groups;
     bool mergeGroups;
-    PipeSpec mergedPipe; // only used if mergeGroups
+    PipeSpec mergedPipe;           // only used if mergeGroups
+    PulseShapeTable pulseShapes{}; // empty = only the synthetic pulse is available
 };
 
 [[nodiscard]] LayoutSpec makeLayout(LayoutId id);

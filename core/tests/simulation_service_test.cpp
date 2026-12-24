@@ -416,3 +416,16 @@ TEST_CASE("engines without a supercharger refuse its settings") {
     service.step();
     CHECK(bus.count<ErrorReply>() == 2);
 }
+
+TEST_CASE("the exhaust manifold is validated, applied and broadcast") {
+    FakeBus bus;
+    SimulationService service(test::referenceEngine(), bus, bus);
+    bus.push(GetExhaustSettings{});
+    bus.push(SetExhaustSettings{{0.1, PulseModel::Classic}});
+    bus.push(SetExhaustSettings{{0.95, PulseModel::GasDynamics}});
+    service.step();
+    CHECK(bus.count<ErrorReply>() == 1);
+    CHECK(bus.count<Ack>() == 1);
+    CHECK(bus.count<ExhaustSettingsData>() == 2); // reply and broadcast
+    CHECK(service.car().engine().primaryLength_m() == 0.95);
+}

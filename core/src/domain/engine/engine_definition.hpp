@@ -8,6 +8,7 @@
 #include "domain/ecu/table.hpp"
 #include "domain/engine/knock.hpp"
 
+#include <cstddef>
 #include <numbers>
 #include <optional>
 #include <string>
@@ -56,6 +57,9 @@ struct EngineTables {
     std::optional<Table2D> boostTarget;   // absolute pressure [Pa] over speed and pedal
     std::optional<Table2D> wastegateDuty; // open-loop duty 0..1 over speed and boost target
     std::optional<Table2D> iatCorrection; // ignition correction [deg] over IAT [K] and MAP
+    /// Air mass with waves in the exhaust primaries relative to none, over speed and mean
+    /// primary length [m] (research.md §7.6a). Engine property; none with a turbo.
+    std::optional<Table2D> headerGain;
 };
 
 /// Deceleration fuel cut (Schubabschaltung, research.md §3.3).
@@ -86,6 +90,26 @@ struct ExhaustGeometry {
     bool mergeGroups = true; // Y-piece into one tailpipe, otherwise one outlet per group
     double tailpipeLength_m = 0.0;
     double tailpipeDiameter_m = 0.0;
+
+    /// Mean primary length, what the "header length" setting refers to. Same summation order as
+    /// the lab (bit-identical golden files).
+    [[nodiscard]] double meanPrimaryLength_m() const noexcept {
+        double sum = 0.0;
+        for (const double length_m : primaryLength_m) {
+            sum += length_m;
+        }
+        return primaryLength_m.empty() ? 0.0 : sum / static_cast<double>(primaryLength_m.size());
+    }
+};
+
+/// Exhaust pulse shapes from the 0D cylinder model (research.md §7.5), only for the sound:
+/// valve mass flow from EVO to EVC with peak 1, for every load and speed bin.
+struct ExhaustPulseShapes {
+    double duration_deg = 0.0;
+    std::vector<double> speedBins_rad_s;
+    std::vector<double> loadBins; // manifold pressure / ambient pressure
+    std::size_t points = 0;       // per shape
+    std::vector<float> values;    // [load][speed][point]
 };
 
 /// Gearbox, clutch and the car on the roller dyno (research.md §8).
@@ -138,6 +162,7 @@ struct EngineDefinition {
     AfterburnParameters afterburn;
     DrivetrainParameters drivetrain;
     KnockParameters knock;
+    ExhaustPulseShapes exhaustPulses;
     // At most one of the two; both empty = naturally aspirated.
     std::optional<ChargingParameters> charging; // turbocharger
     std::optional<SuperchargerParameters> supercharger;

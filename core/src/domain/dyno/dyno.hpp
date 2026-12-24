@@ -104,8 +104,9 @@ private:
 };
 
 /// Complete sweep on a fresh simulation starting at speedFrom (CLI, golden file).
-[[nodiscard]] std::vector<SweepSample> runSweep(const EngineDefinition& definition,
-                                                const SweepParameters& parameters,
-                                                std::optional<Tune> tune = std::nullopt);
+[[nodiscard]] std::vector<SweepSample>
+runSweep(const EngineDefinition& definition, const SweepParameters& parameters,
+         std::optional<Tune> tune = std::nullopt,
+         std::optional<double> primaryLength_m = std::nullopt);
 
 } // namespace simcore

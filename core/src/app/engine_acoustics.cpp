@@ -1,6 +1,7 @@
 #include "app/engine_acoustics.hpp"
 
 #include "domain/common/constants.hpp"
+#include "domain/common/units.hpp"
 #include "domain/engine/engine_model.hpp"
 
 #include <algorithm>
@@ -39,6 +40,11 @@ acoustic::LayoutSpec exhaustLayout(const EngineDefinition& definition) {
     }
     layout.mergedPipe = {exhaust.tailpipeLength_m, exhaust.tailpipeDiameter_m,
                          acoustic::kCoolSoundSpeed_m_s};
+    const ExhaustPulseShapes& pulses = definition.exhaustPulses;
+    layout.pulseShapes = {pulses.duration_deg, {}, pulses.loadBins, pulses.points, pulses.values};
+    for (const double speed_rad_s : pulses.speedBins_rad_s) {
+        layout.pulseShapes.speedBins_rpm.push_back(units::radSToRpm(speed_rad_s));
+    }
     return layout;
 }
 
@@ -48,8 +54,8 @@ double catalystHotness(double catalystTemperature_K) noexcept {
 }
 
 acoustic::AcousticParams acousticParams(const SimulationState& state,
-                                        const EngineDefinition& definition,
-                                        BlowOffType blowOff) noexcept {
+                                        const EngineDefinition& definition, BlowOffType blowOff,
+                                        const std::optional<ExhaustSettings>& exhaust) noexcept {
     // Reference: a cylinder set completely filled at ambient conditions (VE = 1, §2.2).
     const double fullCharge_kg =
         airDensity_kg_m3(constants::kAmbientPressure_Pa, constants::kAmbientTemperature_K) *
@@ -70,6 +76,12 @@ acoustic::AcousticParams acousticParams(const SimulationState& state,
                                ? kAfterburnEventShare * state.engine.lateCombustionFraction *
                                      catalystHotness(state.catalystTemperature_K)
                                : 0.0;
+    params.manifoldPressureRatio = state.manifoldPressure_Pa / constants::kAmbientPressure_Pa;
+    if (exhaust) {
+        params.primaryScale =
+            exhaust->primaryLength_m / definition.exhaustGeometry.meanPrimaryLength_m();
+        params.gasDynamicPulses = exhaust->pulseModel == PulseModel::GasDynamics;
+    }
     if (state.charging) {
         const ChargingState& charging = *state.charging;
         params.turbo = true;

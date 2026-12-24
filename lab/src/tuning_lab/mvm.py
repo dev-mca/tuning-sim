@@ -115,16 +115,30 @@ class EngineModel:
         self._definition = definition
         self._true_ve = true_ve if true_ve is not None else definition.tables.ve
         self._displacement_m3 = definition.displacement_m3
+        self.primary_length_m = definition.primary_length_m
+        """Mean length of the fitted exhaust primaries."""
 
     @property
     def definition(self) -> EngineDefinition:
         return self._definition
 
+    def _volumetric_efficiency(self, speed_rad_s: float, manifold_pressure_pa: float) -> float:
+        """True VE with the fitted header (research.md §7.6a); exactly the table for stock."""
+        ve = self._true_ve.lookup(speed_rad_s, manifold_pressure_pa)
+        gain = self._definition.tables.header_gain
+        if gain is None:
+            return ve
+        fitted = gain.lookup(speed_rad_s, self.primary_length_m)
+        stock = gain.lookup(speed_rad_s, self._definition.primary_length_m)
+        # Less charge = weaker exhaust pulse = weaker waves.
+        load = min(manifold_pressure_pa / AMBIENT_PRESSURE_PA, 1.0)
+        return ve * (1.0 + load * (fitted / stock - 1.0))
+
     def air_mass_per_cycle_kg(
         self, speed_rad_s: float, manifold_pressure_pa: float, manifold_temperature_k: float
     ) -> float:
         """m_air,cyc = eta_v * rho_m * V_d (research.md §2.2)."""
-        ve = self._true_ve.lookup(speed_rad_s, manifold_pressure_pa)
+        ve = self._volumetric_efficiency(speed_rad_s, manifold_pressure_pa)
         density = air_density_kg_m3(manifold_pressure_pa, manifold_temperature_k)
         return ve * density * self._displacement_m3
 
@@ -143,7 +157,7 @@ class EngineModel:
         speed = point.speed_rad_s
         cycles_per_second = max(speed, 0.0) / RADIANS_PER_CYCLE_4_STROKE
 
-        ve = self._true_ve.lookup(speed, point.manifold_pressure_pa)
+        ve = self._volumetric_efficiency(speed, point.manifold_pressure_pa)
         air_per_cycle = (
             ve
             * air_density_kg_m3(point.manifold_pressure_pa, point.manifold_temperature_k)

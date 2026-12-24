@@ -81,19 +81,23 @@ TEST_CASE("full-load sweeps match the Python golden files") {
     struct Sweep {
         std::string engineId;
         double speedTo_rpm;
+        std::optional<double> primaryLength_m = std::nullopt; // another exhaust manifold
     };
     // Same parameters as I6_30_NA_SWEEP and CHARGED_SWEEPS in lab/src/tuning_lab/golden.py.
     for (const Sweep& sweep :
          {Sweep{"i6_30_na", 7000.0}, Sweep{"i6_30_turbo", 6900.0}, Sweep{"i4_20_turbo", 6700.0},
           Sweep{"i6_30_roots", 6900.0}, Sweep{"i6_30_centrifugal", 6900.0},
-          Sweep{"v8_62_supercharged", 6400.0}}) {
+          Sweep{"v8_62_supercharged", 6400.0}, Sweep{"i6_30_na", 7000.0, 0.95}}) {
         CAPTURE(sweep.engineId);
-        const Csv golden = readCsv(test::sharedDir() + "/golden/" + sweep.engineId + "_sweep.csv");
+        const std::string variant = sweep.primaryLength_m ? "_long_header_sweep" : "_sweep";
+        const Csv golden =
+            readCsv(test::sharedDir() + "/golden/" + sweep.engineId + variant + ".csv");
         const std::vector<std::string> columns(kSweepCsvColumns.begin(), kSweepCsvColumns.end());
         REQUIRE(golden.header == columns);
         const EngineDefinition engine = test::loadEngine(sweep.engineId).definition;
         const std::vector<SweepSample> samples =
-            runSweep(engine, {1000.0, sweep.speedTo_rpm, 300.0, 1.0, 100.0});
+            runSweep(engine, {1000.0, sweep.speedTo_rpm, 300.0, 1.0, 100.0}, std::nullopt,
+                     sweep.primaryLength_m);
         REQUIRE(samples.size() == golden.rows.size());
         for (std::size_t r = 0; r < samples.size(); ++r) {
             const auto row = sweepCsvRow(samples[r], engine.displacement_m3());

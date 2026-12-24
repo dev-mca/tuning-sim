@@ -28,6 +28,12 @@ struct SoundTarget {
     /// Probability (0..1) that an exhaust valve opening is followed by an afterburn bang.
     float afterburnRate = 0.0F;
     ChargerTarget charger{}; // silent without a charger
+    /// Length of the exhaust primaries relative to the layout.
+    double primaryScale = 1.0;
+    /// Pulse shapes from the 0D cylinder model instead of the synthetic pulse.
+    bool gasDynamicPulses = false;
+    /// Manifold / ambient pressure: selects the gas-dynamic pulse shape.
+    float pulseLoad = 1.0F;
 };
 
 /// Complete exhaust sound of one engine layout (research.md §6.2-6.4, §6.8).
@@ -61,6 +67,8 @@ public:
     // few firings between limiter cuts must reach full strength (the "brap").
     static constexpr double kLoadSmoothing_s = 0.002;
     static constexpr double kBrightnessSmoothing_s = 0.05;
+    /// Slow enough that the changing pipe length only bends the resonance for a moment.
+    static constexpr double kPrimaryScaleSmoothing_s = 0.1;
     /// Upper load limit: retarded ignition can raise the exhaust pulse above full load.
     static constexpr float kMaxLoad = 1.3F;
     /// The tone filter never goes below this, even when very dull.
@@ -90,6 +98,8 @@ private:
     SlewSmoother speed_;
     SlewSmoother load_;
     SlewSmoother brightness_;
+    SlewSmoother primaryScale_;
+    bool jumpToPrimaryScale_ = true; // the first target after a reset applies at once
     std::array<Channel, 2> channels_;
     std::size_t samplesUntilToneUpdate_ = 0;
 };

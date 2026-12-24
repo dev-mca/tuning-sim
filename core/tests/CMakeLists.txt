@@ -26,6 +26,7 @@ add_executable(simcore_tests
   sound_acceptance_test.cpp
   charging_test.cpp
   supercharger_test.cpp
+  exhaust_settings_test.cpp
   charger_sound_test.cpp
   engine_host_test.cpp)
 target_link_libraries(simcore_tests PRIVATE

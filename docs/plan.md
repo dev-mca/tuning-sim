@@ -239,7 +239,7 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 | 9 | Kompressor/Supercharger | P2 | – | ✅ |
 | 10 | Antriebsstrang, Rollenprüfstand, Launch/Flat Shift/Pops | P3 | – | ✅ |
 | 10b | Bremse, Leertaste scrollt nicht mehr (Wunsch des Nutzers) | P3 | – | ✅ |
-| 11 | Zylinderaufgelöstes 0D-Modell (Sound v2) | P1 | Thermodynamik | 🟨 |
+| 11 | Zylinderaufgelöstes 0D-Modell (Sound v2) | P1 | Thermodynamik | ✅ |
 | 12 | Tauri-Desktop-App | P3 | Tauri/Rust-Basis | 🟨 |
 | 13 | 3D-Kennfeld, 3D-Auto, .msq-Import, Presets | P4 | three.js | 🟨 |
 
@@ -356,7 +356,8 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 - Optional 1D-Auspuff. Schritt ≤ 2° KW bei Drehzahlgrenze.
 - Vergleich MVM vs. 0D (Drehmoment) im Lab.
 **Abnahme:** Krümmerlänge verändert hörbar Klang und messbar die Drehmomentkurve.
-**Teilweise umgesetzt (2026-11-28, Welle 1, ADR 0010):** Python-Prototyp `lab/src/tuning_lab/zero_d/` (RK4 über Kurbelwinkel, Wiebe, Woschni, Ventilströmung, Konstantdruck-Ränder), Vergleich mit dem MVM (`python -m tuning_lab.zero_d.report`): Volllast 276 Nm statt 304 Nm, ab 5000/min −20 %, weil ohne Gasdynamik keine Schwingrohraufladung. 58 neue Lab-Tests. Offen: Gasdynamik (§7.6, nötig für die Abnahme), Ventildaten in der Motordatei, C++-Port, Kopplung an den Sound.
+**Teilweise umgesetzt (2026-11-28, Welle 1, ADR 0010):** Python-Prototyp `lab/src/tuning_lab/zero_d/` (RK4 über Kurbelwinkel, Wiebe, Woschni, Ventilströmung, Konstantdruck-Ränder), Vergleich mit dem MVM (`python -m tuning_lab.zero_d.report`): Volllast 276 Nm statt 304 Nm, ab 5000/min −20 %, weil ohne Gasdynamik keine Schwingrohraufladung. 58 neue Lab-Tests. Offen war danach die Gasdynamik.
+**Fertig umgesetzt (2026-12-24):** ADR 0018, research.md §7.5 und §7.6a. Das 0D-Modell rechnet Druckwellen im Primärrohr und erzeugt je Motor die Tabellen `headerGain` und `exhaustPulses`; simcore nutzt sie live. Gemessen am `i6_30_na` mit 95 statt 55 cm: +16 Nm bei 5700/min, −6 Nm bei 3300–4100/min, einzelne Motorordnungen ändern sich um mehr als 6 dB. UI-Panel «Exhaust header» mit Länge und Schalter für die berechneten Pulse, beides in der Tune-Datei. Neues Golden File `i6_30_na_long_header_sweep.csv`, alte bitgleich. Hören: `simcore --sound-sweep out.wav --primary-length 0.95 --pulses gas-dynamics`.
 
 ### Iteration 12 – Tauri-Desktop-App
 - Tauri v2, simcore als Sidecar (`bundle.externalBin`), sauberes Starten/Beenden.
@@ -404,7 +405,8 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 - 3D-Ansicht: gleiche Tabellenauswahl wie der Editor (Auswahl aus `TablePanel` heben), Bearbeiten in 3D, Panel nur auf Knopfdruck
 - .msq: mit echter TunerStudio-Datei prüfen (Zeilenreihenfolge), stoich aus der Datei statt 14,7
 - Tauri: simcore-Adresse zur Laufzeit statt beim Build, Sidecar umbenennen (`/usr/bin/simcore`), CI-Job für `app/`, AppImage, Lizenzliste per `cargo about`
-- 0D: Ventildaten (`valves`) in die Motordatei, Woschni-Verbrennungsterm, Brenndauer-Tabelle
+- 0D: Woschni-Verbrennungsterm, Brenndauer-Tabelle; Schwingrohr auf der Ansaugseite
+- Krümmerlänge: Wirkung auf die Ausschiebearbeit (heute nur auf die Luftmasse)
 - Flat Shift: Knaller in der Schaltpause sind leise (Spitzen ~0,1 gegenüber ~0,4 beim 2-Step), Nachverbrennungsstärke für kurze Zündunterbrechungen nachstimmen
 - Rollenlauf im 4. Gang dauert in Echtzeit ~37 s; optional ein Trägheits-Prüfstand ohne Fahrwiderstand (schneller) oder ein «Zeitraffer»
 - Fake-Quelle: Antrieb nur angedeutet (kein Kupplungsschlupf, Rollenlauf = Motorkurve × η)

@@ -5,6 +5,7 @@ import {
   type ClientMessage,
   type DynoResultPayload,
   type StartRollerRunPayload,
+  type ExhaustSettingsPayload,
   type KnockSettings,
   type LaunchSettings,
   type OverrunSettings,
@@ -93,6 +94,13 @@ export class FakeSimSource implements SimSource {
     blowOff: 'atmospheric',
   };
   private knock: KnockSettings = { controlEnabled: true, octane_RON: 95 };
+  /** The fake engine keeps its stock torque curve: only the setting itself is simulated. */
+  private exhaust: ExhaustSettingsPayload = {
+    primaryLength_m: 0.55,
+    stockPrimaryLength_m: 0.55,
+    pulseModel: 'classic',
+    affectsTorque: false,
+  };
 
   constructor(options: FakeSimSourceOptions = {}) {
     this.reference = toTableSet(referenceTables());
@@ -202,6 +210,14 @@ export class FakeSimSource implements SimSource {
       case 'setSuperchargerSettings':
         this.error(message.id, 'this engine has no supercharger');
         return;
+      case 'getExhaustSettings':
+        this.emitExhaust(message.id);
+        return;
+      case 'setExhaustSettings':
+        this.exhaust = { ...this.exhaust, ...message.payload };
+        this.ack(message.id);
+        this.emitExhaust();
+        return;
       case 'loadEngine':
         this.error(message.id, 'the fake source only has the reference engine');
         return;
@@ -239,6 +255,10 @@ export class FakeSimSource implements SimSource {
 
   private emitKnock(id?: string): void {
     this.emit({ v: PROTOCOL_VERSION, type: 'knockSettings', id, payload: this.knock });
+  }
+
+  private emitExhaust(id?: string): void {
+    this.emit({ v: PROTOCOL_VERSION, type: 'exhaustSettings', id, payload: this.exhaust });
   }
 
   private startSweep(request: StartSweepPayload, id: string | undefined): void {

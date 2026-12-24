@@ -22,6 +22,8 @@ import {
   PROTOCOL_VERSION,
   type ServerMessage,
   type StartSweepPayload,
+  type ExhaustSettings,
+  type ExhaustSettingsPayload,
   type SuperchargerSettings,
   type TableData,
   type TableId,
@@ -81,6 +83,8 @@ export interface SimSnapshot {
   supercharger: SuperchargerSettings | null;
   /** The pulley as first received, for "revert". */
   originalSupercharger: SuperchargerSettings | null;
+  /** Exhaust manifold and pulse model; null until simcore reported them. */
+  exhaust: ExhaustSettingsPayload | null;
   /** Engine that was requested but does not run yet. */
   engineLoading: string | null;
   /** Whether the user holds the launch button (a live input like the pedal). */
@@ -110,6 +114,7 @@ const UNKNOWN_SETTINGS = {
   knock: null,
   originalKnock: null,
   supercharger: null,
+  exhaust: null,
   originalSupercharger: null,
 };
 
@@ -314,6 +319,16 @@ export class SimStore {
     this.send({ type: 'setKnockSettings', payload: settings });
   }
 
+  /** Fits another exhaust manifold or changes the pulse model, optimistic like setOverrun. */
+  setExhaust(settings: ExhaustSettings): void {
+    const { exhaust } = this.snapshot;
+    if (exhaust === null) {
+      return; // simcore is too old or not connected yet
+    }
+    this.update({ exhaust: { ...exhaust, ...settings } });
+    this.send({ type: 'setExhaustSettings', payload: settings });
+  }
+
   /** Fits another supercharger pulley, optimistic like setOverrun. */
   setSupercharger(settings: SuperchargerSettings): void {
     this.update({ supercharger: settings });
@@ -344,13 +359,21 @@ export class SimStore {
     if (engine === undefined || this.snapshot.tables.size === 0) {
       return null;
     }
-    const { overrun, launch, boost, knock, supercharger } = this.snapshot;
+    const { overrun, launch, boost, knock, supercharger, exhaust } = this.snapshot;
     return createTuneFile(engine, this.snapshot.tables.values(), savedAt, {
       ...(overrun === null ? {} : { overrun }),
       ...(launch === null ? {} : { launch }),
       ...(boost === null ? {} : { boost }),
       ...(knock === null ? {} : { knock }),
       ...(supercharger === null ? {} : { supercharger }),
+      ...(exhaust === null
+        ? {}
+        : {
+            exhaust: {
+              primaryLength_m: exhaust.primaryLength_m,
+              pulseModel: exhaust.pulseModel,
+            },
+          }),
     });
   }
 
@@ -381,6 +404,9 @@ export class SimStore {
     if (tune.supercharger !== undefined) {
       this.setSupercharger(tune.supercharger);
     }
+    if (tune.exhaust !== undefined) {
+      this.setExhaust(tune.exhaust);
+    }
     return changes.reduce((sum, change) => sum + change.cells.length, 0);
   }
 
@@ -409,6 +435,12 @@ export class SimStore {
     }
     if (this.snapshot.originalSupercharger !== null) {
       this.setSupercharger(this.snapshot.originalSupercharger);
+    }
+    if (this.snapshot.exhaust !== null) {
+      this.setExhaust({
+        primaryLength_m: this.snapshot.exhaust.stockPrimaryLength_m,
+        pulseModel: this.snapshot.exhaust.pulseModel, // a matter of taste, not of the tune
+      });
     }
   }
 
@@ -503,6 +535,9 @@ export class SimStore {
           originalSupercharger: this.snapshot.originalSupercharger ?? message.payload,
         });
         return;
+      case 'exhaustSettings':
+        this.update({ exhaust: message.payload });
+        return;
       case 'ack':
         return;
     }
@@ -529,6 +564,7 @@ export class SimStore {
     this.send({ type: 'getLaunchSettings', payload: {} });
     this.send({ type: 'getBoostSettings', payload: {} });
     this.send({ type: 'getKnockSettings', payload: {} });
+    this.send({ type: 'getExhaustSettings', payload: {} });
     if (superchargerName(hello.engine.charging) !== null) {
       this.send({ type: 'getSuperchargerSettings', payload: {} });
     }
@@ -553,6 +589,9 @@ export class SimStore {
     }
     if (request?.type === 'setKnockSettings') {
       this.send({ type: 'getKnockSettings', payload: {} });
+    }
+    if (request?.type === 'setExhaustSettings') {
+      this.send({ type: 'getExhaustSettings', payload: {} });
     }
     if (request?.type === 'setSuperchargerSettings') {
       this.send({ type: 'getSuperchargerSettings', payload: {} });

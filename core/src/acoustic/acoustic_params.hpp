@@ -33,6 +33,11 @@ struct AcousticParams {
     double blowerPulse_Hz = 0.0;
     double blowerPressureRatio = 1.0;
     bool blowOffToAtmosphere = false; // false: recirculated into the intake, much quieter
+
+    // Exhaust hardware (research.md §7.5, §7.6a).
+    double primaryScale = 1.0;          // length of the primaries / stock length
+    bool gasDynamicPulses = false;      // pulse shapes of the 0D cylinder model
+    double manifoldPressureRatio = 1.0; // manifold / ambient pressure
 };
 
 /// Maps the engine's operating point to the sound (research.md §6.2 step 3):

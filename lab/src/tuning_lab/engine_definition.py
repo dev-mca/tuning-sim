@@ -3,6 +3,8 @@
 import json
 import math
 from dataclasses import dataclass
+from functools import reduce
+from operator import add
 from pathlib import Path
 from typing import Any
 
@@ -68,6 +70,9 @@ class EngineTables:
     """Open-loop wastegate duty (0..1) over engine speed and boost target."""
     iat_correction: Table2D | None = None
     """Ignition correction [deg] over intake temperature and manifold pressure."""
+    header_gain: Table2D | None = None
+    """Air mass with pressure waves in the primary pipe relative to none, over engine speed and
+    pipe length (research.md §7.6a). Engine property, not part of the ECU tune."""
 
 
 @dataclass(frozen=True)
@@ -153,6 +158,8 @@ class EngineDefinition:
     friction: FrictionParameters
     accessory_torque_nm: float
     exhaust_backpressure_coefficient: float
+    primary_length_m: float
+    """Mean length of the stock exhaust primaries (research.md §7.6a)."""
     tables: EngineTables
     overrun_cut: OverrunCutParameters
     afterburn: AfterburnParameters
@@ -224,6 +231,7 @@ def _engine_from_dict(data: dict[str, Any], shared_dir: Path) -> EngineDefinitio
         exhaust_backpressure_coefficient=float(
             data["exhaust"]["backpressureCoefficient_Pa_s2_per_kg2"]
         ),
+        primary_length_m=_mean([float(v) for v in data["exhaust"]["primaryLength_m"]]),
         tables=EngineTables(
             ve=load_table_si(shared_dir / tables["ve"]),
             lambda_target=load_table_si(shared_dir / tables["lambdaTarget"]),
@@ -232,6 +240,7 @@ def _engine_from_dict(data: dict[str, Any], shared_dir: Path) -> EngineDefinitio
             boost_target=_optional_table(tables, "boostTarget", shared_dir),
             wastegate_duty=_optional_table(tables, "wastegateDuty", shared_dir),
             iat_correction=_optional_table(tables, "iatIgnitionCorrection", shared_dir),
+            header_gain=_optional_table(tables, "headerGain", shared_dir),
         ),
         overrun_cut=OverrunCutParameters(
             enter_rad_s=units.rpm_to_rad_s(float(data["overrunFuelCut"]["enter_rpm"])),
@@ -255,6 +264,11 @@ def _engine_from_dict(data: dict[str, Any], shared_dir: Path) -> EngineDefinitio
             _supercharger_from_dict(charging) if charging_type not in (None, TURBO_TYPE) else None
         ),
     )
+
+
+def _mean(values: list[float]) -> float:
+    """Plain sum; Python's sum() compensates rounding errors, C++ would get other bits."""
+    return reduce(add, values, 0.0) / len(values)
 
 
 def _optional_table(tables: dict[str, str], key: str, shared_dir: Path) -> Table2D | None:

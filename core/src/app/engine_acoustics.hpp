@@ -7,6 +7,9 @@
 #include "acoustic/layout.hpp"
 #include "domain/engine/engine_definition.hpp"
 #include "domain/engine/engine_simulation.hpp"
+#include "domain/engine/exhaust_settings.hpp"
+
+#include <optional>
 
 namespace simcore {
 
@@ -14,10 +17,12 @@ namespace simcore {
 /// The returned layout refers to definition.name; keep the definition alive.
 [[nodiscard]] acoustic::LayoutSpec exhaustLayout(const EngineDefinition& definition);
 
-/// Acoustic parameters of one simulation step (research.md §6.2 step 3).
+/// Acoustic parameters of one simulation step (research.md §6.2 step 3); without `exhaust` the
+/// stock manifold and the classic pulses.
 [[nodiscard]] acoustic::AcousticParams
 acousticParams(const SimulationState& state, const EngineDefinition& definition,
-               BlowOffType blowOff = BlowOffType::Atmospheric) noexcept;
+               BlowOffType blowOff = BlowOffType::Atmospheric,
+               const std::optional<ExhaustSettings>& exhaust = std::nullopt) noexcept;
 
 /// Stereo position of the group outlets when the groups are not merged (e.g. V8 banks).
 inline constexpr float kOutletPanSpread = 0.6F;
