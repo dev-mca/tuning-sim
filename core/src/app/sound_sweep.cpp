@@ -125,6 +125,39 @@ std::vector<float> renderDriveSound(const EngineDefinition& definition,
     return output;
 }
 
+double boostScenarioThrottle(double time_s) noexcept {
+    const bool first = time_s >= 0.5 && time_s < 2.5;
+    const bool second = time_s >= 4.0 && time_s < 5.5;
+    const bool third = time_s >= 7.5 && time_s < 9.0;
+    return first || second || third ? 1.0 : 0.0;
+}
+
+std::vector<float> renderBoostSound(const EngineDefinition& definition, BlowOffType blowOff,
+                                    std::uint32_t sampleRate, std::uint32_t seed) {
+    Tune tune = Tune::fromTables(definition.tables);
+    tune.boost.blowOff = blowOff;
+    CarSimulation car(definition, tune);
+    const double start = units::rpmToRadS(kBoostScenarioStart_rpm);
+    car.engine().setSpeed_rad_s(start);
+    car.drivetrain().placeInGear(kBoostScenarioGear, start);
+    SoundRenderer renderer(exhaustLayout(definition), static_cast<float>(sampleRate), seed);
+    renderer.setOutput(kFullVolume, false);
+
+    const double dt = car.engine().timeStep_s();
+    const auto framesPerStep =
+        static_cast<std::size_t>(std::lround(static_cast<double>(sampleRate) * dt));
+    const auto steps = std::lround(kBoostScenarioDuration_s / dt);
+    std::vector<float> output;
+    std::vector<float> block(framesPerStep * kStereo);
+    for (long step = 0; step < steps; ++step) {
+        const CarState state = car.step(boostScenarioThrottle(static_cast<double>(step) * dt));
+        renderer.publish(acousticParams(state.engine, definition, blowOff));
+        renderer.render(block);
+        output.insert(output.end(), block.begin(), block.end());
+    }
+    return output;
+}
+
 LaunchScenarioInputs launchScenarioInputs(double time_s) noexcept {
     const bool held = time_s >= kLaunchHoldStart_s && time_s < kLaunchRelease_s;
     const bool launching = time_s >= kLaunchRelease_s && time_s < kLaunchLiftOff_s;

@@ -3,10 +3,13 @@
 // Engine definition in SI units (docs/plan.md §5.2). Loaded from shared/engines/<id>.json by
 // an adapter (adapters/json_file_repository); the domain never touches files.
 
+#include "domain/boost/charging_parameters.hpp"
 #include "domain/common/units.hpp"
 #include "domain/ecu/table.hpp"
+#include "domain/engine/knock.hpp"
 
 #include <numbers>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -49,6 +52,10 @@ struct EngineTables {
     Table2D lambdaTarget;
     Table2D ignition;
     Table2D ignitionMbt;
+    // Only charged engines have these:
+    std::optional<Table2D> boostTarget;   // absolute pressure [Pa] over speed and pedal
+    std::optional<Table2D> wastegateDuty; // open-loop duty 0..1 over speed and boost target
+    std::optional<Table2D> iatCorrection; // ignition correction [deg] over IAT [K] and MAP
 };
 
 /// Deceleration fuel cut (Schubabschaltung, research.md §3.3).
@@ -130,6 +137,8 @@ struct EngineDefinition {
     OverrunCutParameters overrunCut;
     AfterburnParameters afterburn;
     DrivetrainParameters drivetrain;
+    KnockParameters knock;
+    std::optional<ChargingParameters> charging; // empty = naturally aspirated
 
     /// V_d = z pi/4 B^2 S (research.md §1.4).
     [[nodiscard]] double displacement_m3() const noexcept {

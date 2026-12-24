@@ -59,6 +59,12 @@ export class EditHistory {
     return step;
   }
 
+  /** Forgets everything, e.g. because another engine with other tables was loaded. */
+  clear(): void {
+    this.undoStack.length = 0;
+    this.redoStack.length = 0;
+  }
+
   get canUndo(): boolean {
     return this.undoStack.length > 0;
   }

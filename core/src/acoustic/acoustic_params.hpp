@@ -21,6 +21,14 @@ struct AcousticParams {
     bool fuelCut = false;
     /// Probability per exhaust event that unburnt mixture bangs in the exhaust (0..1).
     double afterburnRate = 0.0;
+
+    // Charging system (research.md §6.6); all zero on a naturally aspirated engine.
+    bool turbo = false; // the turbine damps the exhaust pulses
+    double turboSpeed_rad_s = 0.0;
+    double compressorPressureRatio = 1.0;
+    double compressorFlow_kg_s = 0.0; // negative during surge
+    double blowOffFlow_kg_s = 0.0;
+    bool blowOffToAtmosphere = false; // false: recirculated into the intake, much quieter
 };
 
 /// Maps the engine's operating point to the sound (research.md §6.2 step 3):
@@ -30,6 +38,26 @@ struct AcousticParams {
 /// - lean mixtures burn less evenly: more cycle-to-cycle variation (rougher),
 /// - fuel cut: no combustion, only weak pumping pulses with a dull tone.
 [[nodiscard]] SoundTarget soundTargetFor(const AcousticParams& params) noexcept;
+
+/// The turbine takes energy out of the exhaust pulses and smooths them (research.md §6.6).
+inline constexpr double kTurbineAmplitude = 0.65;
+inline constexpr float kTurbineBrightness = 0.85F;
+/// Knock-limited turbo engines ignite 10-15 deg after MBT even when well tuned; their dense
+/// charge burns fast, so only this share of the retard dulls the tone.
+inline constexpr double kTurboRetardShare = 0.35;
+/// Highest charge that still makes the exhaust louder (about 1 bar of boost).
+inline constexpr double kMaxChargeRatio = 2.0;
+/// Whistle tone per shaft revolution. The real blade-pass tone (6 per turn) lies mostly above
+/// hearing; this artistic scaling puts the spool-up between about 1 and 6 kHz (§6.6).
+inline constexpr double kWhistleTonesPerRevolution = 2.4;
+/// Pressure rise x flow that gives the full whistle level.
+inline constexpr double kFullWhistlePressureRise = 1.0;
+inline constexpr double kFullWhistleFlow_kg_s = 0.15;
+/// Jet noise rises steeply with the flow, so the level goes with its square: a short, loud
+/// burst, although air keeps leaking until the compressor has slowed down.
+inline constexpr double kFullBlowOffFlow_kg_s = 0.16;
+inline constexpr double kRecirculatedBlowOffLevel = 0.2;
+inline constexpr double kFullSurgeFlow_kg_s = 0.10;
 
 /// Extra pulse amplitude per degree of retard (hotter, higher-pressure exhaust at EVO).
 inline constexpr double kRetardAmplitudeGain_per_deg = 0.01;

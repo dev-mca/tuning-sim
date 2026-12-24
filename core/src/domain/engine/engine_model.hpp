@@ -17,6 +17,12 @@ struct OperatingPoint {
     /// Spark cut while injecting (2-step, research.md §3.4): the mixture leaves the cylinder
     /// unburnt and can afterburn in the exhaust (§2.10a).
     bool sparkCut = false;
+    /// Extra back pressure p3 - p4 in front of the turbine (research.md §5.2); 0 without turbo.
+    double turbinePressureRise_Pa = 0.0;
+    /// Crank torque that drives a belt-driven supercharger (research.md §5.5).
+    double chargerTorque_Nm = 0.0;
+    double octane_RON = kDefaultOctane_RON;
+    double knockIndex = 0.0; // knock of the running combustion (KnockDetector), 0 = none
 };
 
 struct EngineOutputs {
@@ -37,6 +43,8 @@ struct EngineOutputs {
     double exhaustTemperature_K;
     double lateCombustionFraction;     // burned fuel still burning at EVO (§2.10a); 1 at spark cut
     double afterburnTemperatureRise_K; // extra catalyst heat from afterburn (§2.10a)
+    /// Ignition advance beyond the knock limit (research.md §4.3); negative = margin left.
+    double knockExcess_deg;
 };
 
 /// rho = p / (R T) (research.md §2.1).

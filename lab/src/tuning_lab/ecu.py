@@ -9,14 +9,17 @@ and extra fuel: the "pops & bangs" map (research.md §3.3, §2.10a).
 Launch control (2-step, research.md §3.4): with the launch switch held and the throttle open the
 ECU retards the ignition and holds a lower speed limit by cutting the spark while it keeps
 injecting, so the unburnt mixture can bang in the exhaust.
+Boost control (research.md §3.3, §5.4): open-loop wastegate duty from a table plus a PID trim.
+Knock control (research.md §3.3, §4.3): takes ignition back when the sensor hears knock.
 """
 
 from dataclasses import dataclass
 
 from tuning_lab import units
-from tuning_lab.constants import AFR_STOICH_GASOLINE
+from tuning_lab.charging_parameters import BlowOffType
+from tuning_lab.constants import AFR_STOICH_GASOLINE, AMBIENT_PRESSURE_PA
 from tuning_lab.engine_definition import EngineTables, OverrunCutParameters
-from tuning_lab.mvm import air_density_kg_m3
+from tuning_lab.mvm import DEFAULT_OCTANE_RON, air_density_kg_m3
 from tuning_lab.table import Table2D
 
 
@@ -51,6 +54,40 @@ class LaunchSettings:
 
 
 @dataclass(frozen=True)
+class BoostSettings:
+    """Boost controller of the ECU and the blow-off valve fitted to the car (research.md §3.3)."""
+
+    closed_loop: bool = True
+    """False: only the open-loop duty table."""
+    kp_per_pa: float = 0.4e-5
+    """Duty per pascal of boost error (0.4e-5 = 0.4 % per kPa)."""
+    ki_per_pa_s: float = 0.8e-5
+    kd_s_per_pa: float = 0.02e-5
+    overboost_cut_pa: float = 2.6e5
+    """Absolute charge pressure at which the ECU cuts the fuel."""
+    blow_off: BlowOffType = BlowOffType.ATMOSPHERIC
+
+
+@dataclass(frozen=True)
+class KnockSettings:
+    control_enabled: bool = True
+    octane_ron: float = DEFAULT_OCTANE_RON
+    """Fuel in the tank. Not an ECU value, but chosen together with the tune."""
+
+
+INTEGRATOR_WINDOW_PA = 3.0e4
+"""The PID integrator only works this close to the target (no windup during turbo lag)."""
+INTEGRATOR_LIMIT = 0.4
+BOOST_ACTIVE_MARGIN_PA = 5.0e3
+"""Targets less than this above ambient mean "no boost wanted": the wastegate stays open."""
+
+KNOCK_RETARD_STEP_DEG = 2.0
+KNOCK_EVENT_INTERVAL_S = 0.05
+KNOCK_RECOVERY_DEG_PER_S = 1.0
+KNOCK_MAX_RETARD_DEG = 12.0
+
+
+@dataclass(frozen=True)
 class Tune:
     """The tables and settings an ECU works with; this is what the user tunes."""
 
@@ -59,6 +96,11 @@ class Tune:
     ignition: Table2D
     overrun: OverrunSettings = OverrunSettings()
     launch: LaunchSettings = LaunchSettings()
+    boost_target: Table2D | None = None
+    wastegate_duty: Table2D | None = None
+    iat_correction: Table2D | None = None
+    boost: BoostSettings = BoostSettings()
+    knock: KnockSettings = KnockSettings()
 
     @classmethod
     def from_tables(cls, tables: EngineTables) -> "Tune":
@@ -66,7 +108,14 @@ class Tune:
 
         Variants: dataclasses.replace(tune, ignition=tune.ignition.with_offset(3.0)).
         """
-        return cls(tables.ve, tables.lambda_target, tables.ignition)
+        return cls(
+            tables.ve,
+            tables.lambda_target,
+            tables.ignition,
+            boost_target=tables.boost_target,
+            wastegate_duty=tables.wastegate_duty,
+            iat_correction=tables.iat_correction,
+        )
 
 
 @dataclass(frozen=True)
@@ -83,6 +132,10 @@ class EcuCommand:
     """True while launch control or flat shift cuts the spark but keeps injecting."""
     flat_shift_active: bool = False
     """True while flat shift cuts the spark during a shift."""
+    boost_target_pa: float = AMBIENT_PRESSURE_PA
+    wastegate_duty: float = 0.0
+    knock_retard_deg: float = 0.0
+    """Ignition currently taken back by the knock control."""
 
 
 class Ecu:
@@ -93,6 +146,7 @@ class Ecu:
         rev_limit_rad_s: float,
         rev_limit_hysteresis_rad_s: float,
         overrun_cut: OverrunCutParameters,
+        time_step_s: float = 1.0e-3,
     ) -> None:
         self._tune = tune
         self._displacement_m3 = displacement_m3
@@ -105,6 +159,32 @@ class Ecu:
         self._launch_switch = False
         self._launch_cut = False
         self._shift_cut_request = False
+        self._time_step_s = time_step_s
+        self._boost_integral = 0.0
+        self._previous_boost_pa = AMBIENT_PRESSURE_PA
+        self._knock_retard_deg = 0.0
+        self._knock_pause_s = 0.0
+
+    @property
+    def tune(self) -> Tune:
+        return self._tune
+
+    def observe_knock(self, knock_index: float) -> None:
+        """Knock sensor: steps the ignition back per event, then creeps forward again (§3.3)."""
+        if not self._tune.knock.control_enabled:
+            self._knock_retard_deg = 0.0
+            return
+        self._knock_pause_s = max(0.0, self._knock_pause_s - self._time_step_s)
+        if knock_index > 0.0:
+            if self._knock_pause_s <= 0.0:
+                self._knock_retard_deg = min(
+                    KNOCK_MAX_RETARD_DEG, self._knock_retard_deg + KNOCK_RETARD_STEP_DEG
+                )
+                self._knock_pause_s = KNOCK_EVENT_INTERVAL_S
+        else:
+            self._knock_retard_deg = max(
+                0.0, self._knock_retard_deg - KNOCK_RECOVERY_DEG_PER_S * self._time_step_s
+            )
 
     def set_shift_cut_request(self, requested: bool) -> None:
         """The gearbox interrupts the torque for a shift (iteration 10)."""
@@ -120,6 +200,7 @@ class Ecu:
         manifold_pressure_pa: float,
         intake_temperature_k: float,
         throttle: float,
+        boost_pressure_pa: float = AMBIENT_PRESSURE_PA,
     ) -> EcuCommand:
         self._update_rev_limiter(speed_rad_s)
         self._update_overrun(speed_rad_s, throttle)
@@ -134,8 +215,23 @@ class Ecu:
         overrun = self._tune.overrun
         lambda_target = self._tune.lambda_target.lookup(speed_rad_s, manifold_pressure_pa)
         ignition_deg = self._tune.ignition.lookup(speed_rad_s, manifold_pressure_pa)
-        if self._limiter_cut or (self._in_overrun and overrun.fuel_cut):
-            return EcuCommand(0.0, ignition_deg, lambda_target, fuel_cut=True)
+        boost_target, duty = self._update_boost(speed_rad_s, throttle, boost_pressure_pa)
+        if self._tune.iat_correction is not None:
+            ignition_deg = ignition_deg + self._tune.iat_correction.lookup(
+                intake_temperature_k, manifold_pressure_pa
+            )
+        ignition_deg = ignition_deg - self._knock_retard_deg
+        overboost = boost_pressure_pa > self._tune.boost.overboost_cut_pa
+        if self._limiter_cut or overboost or (self._in_overrun and overrun.fuel_cut):
+            return EcuCommand(
+                0.0,
+                ignition_deg,
+                lambda_target,
+                fuel_cut=True,
+                boost_target_pa=boost_target,
+                wastegate_duty=duty,
+                knock_retard_deg=self._knock_retard_deg,
+            )
         if self._in_overrun:
             ignition_deg = ignition_deg - overrun.retard_deg
         if launch_active:
@@ -160,7 +256,41 @@ class Ecu:
             launch_active=launch_active,
             spark_cut=(launch_active and self._launch_cut) or flat_shift_active,
             flat_shift_active=flat_shift_active,
+            boost_target_pa=boost_target,
+            wastegate_duty=duty,
+            knock_retard_deg=self._knock_retard_deg,
         )
+
+    def _update_boost(
+        self, speed_rad_s: float, throttle: float, boost_pressure_pa: float
+    ) -> tuple[float, float]:
+        """Boost target and wastegate duty: open-loop table plus PID trim (research.md §3.3)."""
+        targets, duties = self._tune.boost_target, self._tune.wastegate_duty
+        if targets is None or duties is None:
+            return AMBIENT_PRESSURE_PA, 0.0
+        settings = self._tune.boost
+        target = targets.lookup(speed_rad_s, throttle)
+        rate = (boost_pressure_pa - self._previous_boost_pa) / self._time_step_s
+        self._previous_boost_pa = boost_pressure_pa
+        if target < AMBIENT_PRESSURE_PA + BOOST_ACTIVE_MARGIN_PA:
+            self._boost_integral = 0.0
+            return target, 0.0
+        duty = duties.lookup(speed_rad_s, target)
+        if settings.closed_loop:
+            error = target - boost_pressure_pa
+            if abs(error) < INTEGRATOR_WINDOW_PA:
+                integral = self._boost_integral + settings.ki_per_pa_s * error * self._time_step_s
+                self._boost_integral = min(max(integral, -INTEGRATOR_LIMIT), INTEGRATOR_LIMIT)
+            else:
+                self._boost_integral = 0.0
+            # Derivative on the measurement: a jump of the target must not kick (§9).
+            duty = (
+                duty
+                + settings.kp_per_pa * error
+                + self._boost_integral
+                - settings.kd_s_per_pa * rate
+            )
+        return target, min(max(duty, 0.0), 1.0)
 
     def _update_launch(self, speed_rad_s: float, throttle: float) -> bool:
         """Launch limiter: spark cut with the same hysteresis as the rev limiter."""

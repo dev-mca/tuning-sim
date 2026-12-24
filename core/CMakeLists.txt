@@ -28,7 +28,8 @@ add_library(simcore_acoustic STATIC
   src/acoustic/engine_sound.cpp
   src/acoustic/offline_render.cpp
   src/acoustic/acoustic_params.cpp
-  src/acoustic/afterburn.cpp)
+  src/acoustic/afterburn.cpp
+  src/acoustic/charger_sound.cpp)
 target_include_directories(simcore_acoustic PUBLIC src)
 target_compile_features(simcore_acoustic PUBLIC cxx_std_20)
 target_link_libraries(simcore_acoustic PRIVATE simcore_warnings)
@@ -41,9 +42,12 @@ add_library(simcore_lib STATIC
   src/app/version.cpp
   src/app/cli.cpp
   src/app/simulation_service.cpp
+  src/app/engine_host.cpp
   src/domain/ecu/table.cpp
   src/domain/ecu/ecu.cpp
+  src/domain/boost/turbocharger.cpp
   src/domain/engine/intake.cpp
+  src/domain/engine/knock.cpp
   src/domain/engine/engine_model.cpp
   src/domain/engine/engine_simulation.cpp
   src/domain/dyno/dyno.cpp

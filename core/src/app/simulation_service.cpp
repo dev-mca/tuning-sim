@@ -1,6 +1,8 @@
 #include "app/simulation_service.hpp"
 
 #include "app/engine_acoustics.hpp"
+#include "domain/common/constants.hpp"
+#include "domain/common/units.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -12,6 +14,12 @@ namespace simcore {
 
 namespace {
 
+/// A roller run ends at least this far below the rev limiter.
+constexpr double kRollerLimiterMargin_rpm = 100.0;
+
+/// Less than this through the blow-off valve is a closed valve.
+constexpr double kAudibleBlowOff_kg_s = 1.0e-3;
+
 // Helper for std::visit with lambdas (the "overloaded" idiom).
 template <class... Ts>
 struct Overloaded : Ts... {
@@ -21,9 +29,10 @@ struct Overloaded : Ts... {
 } // namespace
 
 SimulationService::SimulationService(const LoadedEngine& engine, ICommandSource& commands,
-                                     IStatePublisher& publisher, IAcousticSink* sound)
-    : commands_(commands), publisher_(publisher), sound_(sound), car_(engine.definition),
-      tables_(engine.tables) {}
+                                     IStatePublisher& publisher, IAcousticSink* sound,
+                                     IEngineSwitch* engineSwitch)
+    : commands_(commands), publisher_(publisher), sound_(sound), engineSwitch_(engineSwitch),
+      car_(engine.definition), tables_(engine.tables) {}
 
 void SimulationService::step() {
     while (const std::optional<IncomingCommand> incoming = commands_.poll()) {
@@ -98,6 +107,40 @@ void SimulationService::handle(const IncomingCommand& incoming) {
                        reply(incoming, Ack{});
                        publisher_.send({"", "", LaunchSettingsData{command.settings}});
                    },
+                   [&](const GetBoostSettings&) {
+                       reply(incoming, BoostSettingsData{car_.engine().ecu().tune().boost});
+                   },
+                   [&](const SetBoostSettings& command) {
+                       if (const std::string error = validateBoostSettings(command.settings);
+                           !error.empty()) {
+                           reply(incoming, ErrorReply{error});
+                           return;
+                       }
+                       car_.engine().ecu().tune().boost = command.settings;
+                       reply(incoming, Ack{});
+                       publisher_.send({"", "", BoostSettingsData{command.settings}});
+                   },
+                   [&](const GetKnockSettings&) {
+                       reply(incoming, KnockSettingsData{car_.engine().ecu().tune().knock});
+                   },
+                   [&](const SetKnockSettings& command) {
+                       if (const std::string error = validateKnockSettings(command.settings);
+                           !error.empty()) {
+                           reply(incoming, ErrorReply{error});
+                           return;
+                       }
+                       car_.engine().ecu().tune().knock = command.settings;
+                       reply(incoming, Ack{});
+                       publisher_.send({"", "", KnockSettingsData{command.settings}});
+                   },
+                   [&](const LoadEngine& command) {
+                       if (engineSwitch_ == nullptr) {
+                           reply(incoming, ErrorReply{"the engine cannot be changed here"});
+                           return;
+                       }
+                       engineSwitch_->requestEngine(
+                           {incoming.clientId, incoming.requestId, command.engineId});
+                   },
                    [&](const SetLaunchSwitch& command) {
                        launchSwitch_ = command.held;
                        reply(incoming, Ack{});
@@ -151,8 +194,14 @@ void SimulationService::applyCells(const IncomingCommand& incoming, const SetTab
     reply(incoming, Ack{});
 }
 
-const Table2D* SimulationService::findTable(const std::string& tableId) const {
-    const Tune& tune = car_.engine().ecu().tune();
+namespace {
+
+Table2D* pointerTo(std::optional<Table2D>& table) {
+    return table ? &*table : nullptr;
+}
+
+/// The ECU table with this id; nullptr if the tune (or this engine) has no such table.
+Table2D* tuneTable(Tune& tune, const std::string& tableId) {
     if (tableId == "ve") {
         return &tune.ve;
     }
@@ -162,10 +211,25 @@ const Table2D* SimulationService::findTable(const std::string& tableId) const {
     if (tableId == "ignition") {
         return &tune.ignition;
     }
+    if (tableId == "boostTarget") {
+        return pointerTo(tune.boostTarget);
+    }
+    if (tableId == "wastegateDuty") {
+        return pointerTo(tune.wastegateDuty);
+    }
+    if (tableId == "iatIgnitionCorrection") {
+        return pointerTo(tune.iatCorrection);
+    }
+    return nullptr;
+}
+
+} // namespace
+
+const Table2D* SimulationService::findTable(const std::string& tableId) {
     if (tableId == "ignitionMbt") {
         return &car_.engine().definition().tables.ignitionMbt;
     }
-    return nullptr;
+    return tuneTable(car_.engine().ecu().tune(), tableId);
 }
 
 Table2D* SimulationService::findEditableTable(const std::string& tableId) {
@@ -174,17 +238,7 @@ Table2D* SimulationService::findEditableTable(const std::string& tableId) {
     if (descriptor == tables_.end() || !descriptor->editable) {
         return nullptr;
     }
-    Tune& tune = car_.engine().ecu().tune(); // only the ECU tune is editable
-    if (tableId == "ve") {
-        return &tune.ve;
-    }
-    if (tableId == "lambdaTarget") {
-        return &tune.lambdaTarget;
-    }
-    if (tableId == "ignition") {
-        return &tune.ignition;
-    }
-    return nullptr;
+    return tuneTable(car_.engine().ecu().tune(), tableId); // only the ECU tune is editable
 }
 
 void SimulationService::startRollerRun(const IncomingCommand& incoming,
@@ -194,7 +248,12 @@ void SimulationService::startRollerRun(const IncomingCommand& incoming,
         return;
     }
     try {
-        roller_.emplace(command.parameters, car_);
+        // Above its rev limiter the engine never arrives, and the run would not end.
+        RollerParameters parameters = command.parameters;
+        parameters.speedTo_rpm = std::min(
+            parameters.speedTo_rpm,
+            units::radSToRpm(car_.engine().definition().revLimit_rad_s) - kRollerLimiterMargin_rpm);
+        roller_.emplace(parameters, car_);
         stepsSinceProgress_ = 0;
         reply(incoming, Ack{});
     } catch (const std::invalid_argument& error) {
@@ -245,7 +304,8 @@ void SimulationService::sendProgress(double progress, double rpm) {
 
 void SimulationService::publish(const SimulationState& state, const DrivetrainState& drivetrain) {
     if (sound_ != nullptr) {
-        sound_->publish(acousticParams(state, car_.engine().definition()));
+        sound_->publish(acousticParams(state, car_.engine().definition(),
+                                       car_.engine().ecu().tune().boost.blowOff));
     }
     StateSnapshot snapshot;
     snapshot.time_s = state.time_s;
@@ -268,6 +328,18 @@ void SimulationService::publish(const SimulationState& state, const DrivetrainSt
     snapshot.launchSwitch = car_.engine().ecu().launchSwitch();
     snapshot.launchActive = state.command.launchActive;
     snapshot.sparkCut = state.command.sparkCut;
+    snapshot.intakeTemperature_K = state.manifoldTemperature_K;
+    snapshot.knockIndex = state.knockIndex;
+    snapshot.knockRetard_deg = state.command.knockRetard_deg;
+    if (state.charging) {
+        const ChargingState& charging = *state.charging;
+        snapshot.boostPressure_Pa = charging.boostPressure_Pa - constants::kAmbientPressure_Pa;
+        snapshot.boostTarget_Pa = state.command.boostTarget_Pa - constants::kAmbientPressure_Pa;
+        snapshot.turboSpeed_rad_s = charging.shaftSpeed_rad_s;
+        snapshot.wastegateDuty = state.command.wastegateDuty;
+        snapshot.blowOffActive = charging.blowOffFlow_kg_s > kAudibleBlowOff_kg_s;
+        snapshot.compressorSurge = charging.surging;
+    }
     snapshot.gear = drivetrain.gear;
     snapshot.clutchEngagement = drivetrain.clutchEngagement;
     snapshot.vehicleSpeed_m_s = drivetrain.vehicleSpeed_m_s;

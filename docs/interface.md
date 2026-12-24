@@ -34,7 +34,7 @@ Nicht definierte Werte (z. B. λ während der Schubabschaltung) werden als `null
 | `setPedal` | `{ "value": 0.0..1.0 }` (wird auf 0..1 geklemmt) | `ack` |
 | `startSweep` | `{ "rpmFrom": 1000, "rpmTo": 7000, "rate_rpm_s": 300, "pedal": 1.0 }` (`rate_rpm_s` und `pedal` optional) | `ack` oder `error`; danach `dynoProgress` (10 Hz) und am Ende `dynoResult` an alle |
 | `stopSweep` | `{}` | `ack` |
-| `getTable` | `{ "id": "ve" }` (`ve`, `lambdaTarget`, `ignition`, `ignitionMbt`) | `table` oder `error` |
+| `getTable` | `{ "id": "ve" }` (IDs aus `hello.tables`) | `table` oder `error` |
 | `setTableCells` | `{ "id": "ignition", "cells": [ { "x": 3, "y": 10, "value": 28.5 } ] }` | `ack` oder `error` |
 | `setAudio` | `{ "volume": 0.0..1.0, "mute": false }` (volume wird geklemmt, `mute` optional) | `ack` (auch ohne Audiogerät) |
 | `getOverrunSettings` | `{}` | `overrunSettings` |
@@ -47,7 +47,13 @@ Nicht definierte Werte (z. B. λ während der Schubabschaltung) werden als `null
 | `setBrake` | `{ "value": 0.0..1.0 }` (Bremspedal, wird geklemmt; Live-Eingang wie das Gaspedal) | `ack` |
 | `startRollerRun` | `{ "gear": 4, "rpmFrom": 1500, "rpmTo": 6800 }` (`rpmFrom`/`rpmTo` optional) | `ack` oder `error`; danach `dynoProgress` und am Ende `dynoResult` mit `kind: "roller"` an alle |
 
-- `x`/`y` sind Indizes (Spalte = Drehzahl-Bin, Zeile = MAP-Bin), `value` in der Einheit der Tabelle.
+| `getBoostSettings` | `{}` | `boostSettings` |
+| `setBoostSettings` | alle Felder von `boostSettings` (kp 0..10, ki 0..100, kd 0..1, Überdruck 110..350 kPa abs) | `ack` oder `error`; danach `boostSettings` an alle |
+| `getKnockSettings` | `{}` | `knockSettings` |
+| `setKnockSettings` | `{ "controlEnabled": true, "octane_RON": 98 }` (Oktan 85..115) | `ack` oder `error`; danach `knockSettings` an alle |
+| `loadEngine` | `{ "id": "i6_30_turbo" }` (nur IDs aus `hello.engines`) | `ack`, danach ein neues `hello` an alle; oder `error` |
+
+- `x`/`y` sind Indizes (Spalte = Bin der x-Achse, Zeile = Bin der y-Achse; meist Drehzahl und MAP), `value` in der Einheit der Tabelle.
 - `setTableCells` gilt ganz oder gar nicht: Ist eine Zelle ungültig, wird nichts geändert.
 - `ignitionMbt` ist eine Motoreigenschaft und lässt sich nur lesen.
 - Während eines Sweeps steuert der Dyno die Drehzahl, und das Pedal folgt `startSweep.pedal`.
@@ -61,12 +67,13 @@ Nicht definierte Werte (z. B. λ während der Schubabschaltung) werden als `null
 
 ## simcore → UI
 
-### `hello` (einmal pro Verbindung)
+### `hello` (einmal pro Verbindung und nach jedem Motorwechsel)
 ```json
 { "v": 1, "type": "hello", "payload": {
   "protocolVersion": 1, "simcore": "0.1.0", "stateRate_Hz": 60,
   "engine": { "id": "i6_30_na", "name": "...", "cylinders": 6, "displacement_l": 2.993,
-              "idle_rpm": 750, "revLimit_rpm": 7000 },
+              "idle_rpm": 750, "revLimit_rpm": 7000, "gears": 6, "charging": "none" },
+  "engines": [ { "id": "i6_30_na", "name": "..." }, { "id": "i6_30_turbo", "name": "..." } ],
   "tables": [ { "id": "ve", "name": "Volumetric Efficiency", "unit": "%", "editable": true }, ... ],
   "audio": { "available": true, "device": "Speakers (PulseAudio)" } } }
 ```
@@ -96,6 +103,19 @@ geschlossen), `vehicleSpeed_kmh`, `wheelTorque_Nm` (Iteration 10).
 Seit Iteration 10 sind `gear`, `clutch`, `vehicleSpeed_kmh` und `wheelTorque_Nm` immer Zahlen, dazu
 `clutchLocked` (Motor und Auto drehen gemeinsam) und `shifting` (Zugkraftunterbrechung beim Schalten).
 Seit 10b zusätzlich `brake` (Bremspedal 0..1).
+Seit Iteration 8 ist `iat_C` immer eine Zahl (Temperatur hinter dem Ladeluftkühler). `boost_kPa` und
+`boostTarget_kPa` sind **relativ** zum Umgebungsdruck, `map_kPa` bleibt absolut; bei Saugmotoren sind
+alle Turbo-Felder `null`. Dazu `blowOff` (Schubumluftventil offen), `surge` (Luft strömt rückwärts
+durch den Verdichter) und `knockIndex` (0 = kein Klopfen, über 1 = stark).
+
+### `boostSettings` / `knockSettings` (Antwort auf `get…`, Broadcast nach `set…`)
+```json
+{ "v": 1, "type": "boostSettings", "payload": { "closedLoop": true, "kp_pct_per_kPa": 0.4,
+  "ki_pct_per_kPa_s": 0.8, "kd_pct_s_per_kPa": 0.02, "overboostCut_kPaAbs": 260,
+  "blowOff": "atmospheric" } }
+{ "v": 1, "type": "knockSettings", "payload": { "controlEnabled": true, "octane_RON": 95 } }
+```
+`blowOff`: `atmospheric`, `recirculating` oder `none` (dann pumpt der Verdichter beim Gaswegnehmen).
 
 ### `overrunSettings` (Antwort auf `getOverrunSettings`, Broadcast nach `setOverrunSettings`)
 ```json
@@ -160,7 +180,7 @@ Inkompatible Änderungen (Felder umbenennen oder entfernen, Einheiten ändern) e
 
 ## Geplant (spätere Iterationen)
 
-`setDynoMode` (holdRpm), `loadEngine`.
+`setDynoMode` (holdRpm).
 Tunes speichert und lädt die UI selbst (ADR 0006); beim Laden sendet sie die abweichenden Zellen
 per `setTableCells`, ein eigenes `saveTune`/`loadTune` ist daher nicht vorgesehen.
 

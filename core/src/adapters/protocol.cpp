@@ -18,6 +18,8 @@ namespace simcore {
 namespace {
 
 constexpr double kPercent = 100.0; // enrichment: fraction inside, percent in the protocol
+/// Boost gains: 1/Pa inside, percent duty per kPa in the protocol.
+constexpr double kPercentPerKpa = 1.0e5;
 
 using nlohmann::json;
 
@@ -37,6 +39,28 @@ json number(double value) {
 template <typename Convert>
 json optionalNumber(const std::optional<double>& value, Convert convert) {
     return value.has_value() ? number(convert(*value)) : json(nullptr);
+}
+
+const char* blowOffName(BlowOffType type) {
+    switch (type) {
+    case BlowOffType::Recirculating:
+        return "recirculating";
+    case BlowOffType::None:
+        return "none";
+    case BlowOffType::Atmospheric:
+        break;
+    }
+    return "atmospheric";
+}
+
+BlowOffType parseBlowOff(const std::string& name) {
+    for (const BlowOffType type :
+         {BlowOffType::Atmospheric, BlowOffType::Recirculating, BlowOffType::None}) {
+        if (name == blowOffName(type)) {
+            return type;
+        }
+    }
+    throw std::invalid_argument("blowOff must be atmospheric, recirculating or none");
 }
 
 double unchanged(double value) {
@@ -130,6 +154,27 @@ Command decodeCommand(const std::string& type, const json& payload,
                                    payload.at("retard_deg").get<double>(),
                                    payload.at("enrichment_pct").get<double>() / kPercent}};
     }
+    if (type == "getBoostSettings") {
+        return GetBoostSettings{};
+    }
+    if (type == "setBoostSettings") {
+        return SetBoostSettings{{payload.at("closedLoop").get<bool>(),
+                                 payload.at("kp_pct_per_kPa").get<double>() / kPercentPerKpa,
+                                 payload.at("ki_pct_per_kPa_s").get<double>() / kPercentPerKpa,
+                                 payload.at("kd_pct_s_per_kPa").get<double>() / kPercentPerKpa,
+                                 units::kpaToPa(payload.at("overboostCut_kPaAbs").get<double>()),
+                                 parseBlowOff(payload.at("blowOff").get<std::string>())}};
+    }
+    if (type == "getKnockSettings") {
+        return GetKnockSettings{};
+    }
+    if (type == "setKnockSettings") {
+        return SetKnockSettings{
+            {payload.at("controlEnabled").get<bool>(), payload.at("octane_RON").get<double>()}};
+    }
+    if (type == "loadEngine") {
+        return LoadEngine{payload.at("id").get<std::string>()};
+    }
     if (type == "getLaunchSettings") {
         return GetLaunchSettings{};
     }
@@ -182,13 +227,16 @@ Command decodeCommand(const std::string& type, const json& payload,
 
 } // namespace
 
-ProtocolCodec::ProtocolCodec(const LoadedEngine& engine, AudioInfo audio)
+ProtocolCodec::ProtocolCodec(const LoadedEngine& engine, AudioInfo audio,
+                             std::vector<EngineInfo> engines)
     : engineId_(engine.definition.id), engineName_(engine.definition.name),
       cylinders_(engine.definition.cylinders),
       displacement_m3_(engine.definition.displacement_m3()),
       idleSpeed_rad_s_(engine.definition.idleSpeed_rad_s),
       revLimit_rad_s_(engine.definition.revLimit_rad_s), tables_(engine.tables),
-      audio_(std::move(audio)) {}
+      audio_(std::move(audio)), engines_(std::move(engines)),
+      gears_(engine.definition.drivetrain.gearCount()),
+      charged_(engine.definition.charging.has_value()) {}
 
 const TableDescriptor* ProtocolCodec::descriptor(const std::string& tableId) const {
     const auto found = std::find_if(tables_.begin(), tables_.end(),
@@ -225,6 +273,10 @@ std::string ProtocolCodec::encodeHello() const {
                           {"unit", table.unit},
                           {"editable", table.editable}});
     }
+    json engines = json::array();
+    for (const EngineInfo& engine : engines_) {
+        engines.push_back({{"id", engine.id}, {"name", engine.name}});
+    }
     return envelope("hello", "",
                     {{"protocolVersion", kProtocolVersion},
                      {"simcore", std::string(version())},
@@ -235,7 +287,10 @@ std::string ProtocolCodec::encodeHello() const {
                        {"cylinders", cylinders_},
                        {"displacement_l", displacement_m3_ * kLitresPerCubicMetre},
                        {"idle_rpm", units::radSToRpm(idleSpeed_rad_s_)},
-                       {"revLimit_rpm", units::radSToRpm(revLimit_rad_s_)}}},
+                       {"revLimit_rpm", units::radSToRpm(revLimit_rad_s_)},
+                       {"gears", gears_},
+                       {"charging", charged_ ? "turbo" : "none"}}},
+                     {"engines", engines},
                      {"tables", tables},
                      {"audio", {{"available", audio_.available}, {"device", audio_.device}}}});
 }
@@ -262,10 +317,14 @@ std::string ProtocolCodec::encodeState(const StateSnapshot& state) const {
                      {"launchSwitch", state.launchSwitch},
                      {"launchActive", state.launchActive},
                      {"sparkCut", state.sparkCut},
-                     {"iat_C", optionalNumber(state.intakeTemperature_K, units::kelvinToCelsius)},
+                     {"iat_C", units::kelvinToCelsius(state.intakeTemperature_K)},
                      {"boost_kPa", optionalNumber(state.boostPressure_Pa, units::paToKpa)},
                      {"turboSpeed_rpm", optionalNumber(state.turboSpeed_rad_s, units::radSToRpm)},
                      {"wastegateDuty_pct", optionalNumber(state.wastegateDuty, fractionToPercent)},
+                     {"boostTarget_kPa", optionalNumber(state.boostTarget_Pa, units::paToKpa)},
+                     {"blowOff", state.blowOffActive},
+                     {"surge", state.compressorSurge},
+                     {"knockIndex", state.knockIndex},
                      {"knockRetard_deg", state.knockRetard_deg},
                      {"gear", state.gear.has_value() ? json(*state.gear) : json(nullptr)},
                      {"clutch", optionalNumber(state.clutchEngagement, unchanged)},
@@ -306,6 +365,22 @@ std::string ProtocolCodec::encode(const OutgoingMessage& message) const {
                                  {"retard_deg", data.settings.retard_deg},
                                  {"flatShift", data.settings.flatShift}});
             },
+            [&](const BoostSettingsData& data) {
+                const BoostSettings& s = data.settings;
+                return envelope("boostSettings", message.requestId,
+                                {{"closedLoop", s.closedLoop},
+                                 {"kp_pct_per_kPa", s.kp_per_Pa * kPercentPerKpa},
+                                 {"ki_pct_per_kPa_s", s.ki_per_Pas * kPercentPerKpa},
+                                 {"kd_pct_s_per_kPa", s.kd_s_per_Pa * kPercentPerKpa},
+                                 {"overboostCut_kPaAbs", units::paToKpa(s.overboostCut_Pa)},
+                                 {"blowOff", blowOffName(s.blowOff)}});
+            },
+            [&](const KnockSettingsData& data) {
+                return envelope("knockSettings", message.requestId,
+                                {{"controlEnabled", data.settings.controlEnabled},
+                                 {"octane_RON", data.settings.octane_RON}});
+            },
+            [&](const EngineChanged&) { return encodeHello(); },
             [&](const RollerResult& result) {
                 return envelope("dynoResult", message.requestId, rollerResultPayload(result));
             },

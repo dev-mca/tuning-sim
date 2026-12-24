@@ -11,15 +11,15 @@
 
 namespace simcore {
 
-class AudioOutput {
+class AudioOutput final : public IAudioOutput {
 public:
     AudioOutput(IAudioRenderer& renderer, std::uint32_t sampleRate);
-    ~AudioOutput();
+    ~AudioOutput() override;
     AudioOutput(const AudioOutput&) = delete;
     AudioOutput& operator=(const AudioOutput&) = delete;
 
     /// available = false and the reason in `device` if the device could not be opened.
-    [[nodiscard]] const AudioInfo& info() const noexcept { return info_; }
+    [[nodiscard]] const AudioInfo& info() const noexcept override { return info_; }
 
     // research.md §6.8: 256-512 frames per period at 48 kHz (5-10 ms latency).
     static constexpr std::uint32_t kPeriodFrames = 512;

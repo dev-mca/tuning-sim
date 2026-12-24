@@ -84,6 +84,19 @@
     "fmep_c1_kPa_per_krpm": 8.0,
     "fmep_c2_kPa_per_krpm2": 1.2
   },
+  "knock": {
+    "_assumption": "research.md §4.3: knock limit relative to MBT at 100 kPa, 25 degC, 95 RON, lambda 0.88, chosen so that the stock ignition just does not knock (margin 1.5 deg). Slopes are typical magnitudes [prüfen]: about 1 deg per RON, 0.15 deg per kPa, 1 deg per 7 K.",
+    "limit_rpm": [800, 1500, 2500, 3500, 4500, 5500, 6500, 7500],
+    "limitOffset_deg": [-0.5, -2.5, -2.5, -1.5, -0.5, 0.0, 0.5, 0.5],
+    "pressureSlope_deg_per_kPa": 0.15,
+    "temperatureSlope_deg_per_K": 0.15,
+    "octaneSlope_deg_per_RON": 1.0,
+    "lambdaSlope_deg": 15.0,
+    "referenceOctane_RON": 95.0,
+    "referenceLambda": 0.88,
+    "scale_deg": 3.0,
+    "torqueLossPerIndex": 0.06
+  },
   "accessoryTorque_Nm": 6.0,
   "_assumption_accessoryTorque": "Alternator, water pump, oil pump drive (T_aux in research.md §2.9), taken as constant.",
   "exhaust": {

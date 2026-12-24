@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <fstream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -119,6 +120,65 @@ DrivetrainParameters parseDrivetrain(const json& drivetrain) {
     return parameters;
 }
 
+KnockParameters parseKnock(const json& knock) {
+    std::vector<double> speeds;
+    for (const json& value : knock.at("limit_rpm")) {
+        speeds.push_back(units::rpmToRadS(value.get<double>()));
+    }
+    return {Table1D(std::move(speeds), knock.at("limitOffset_deg").get<std::vector<double>>()),
+            knock.at("pressureSlope_deg_per_kPa").get<double>(),
+            knock.at("temperatureSlope_deg_per_K").get<double>(),
+            knock.at("octaneSlope_deg_per_RON").get<double>(),
+            knock.at("lambdaSlope_deg").get<double>(),
+            knock.at("referenceOctane_RON").get<double>(),
+            knock.at("referenceLambda").get<double>(),
+            knock.at("scale_deg").get<double>(),
+            knock.at("torqueLossPerIndex").get<double>()};
+}
+
+ChargingParameters parseCharging(const json& charging) {
+    if (const auto type = charging.at("type").get<std::string>(); type != "turbo") {
+        throw std::runtime_error("unknown charging type '" + type + "'");
+    }
+    const json& compressor = charging.at("compressor");
+    const json& turbine = charging.at("turbine");
+    const json& shaft = charging.at("shaft");
+    const json& air = charging.at("airPath");
+    const json& wastegate = charging.at("wastegate");
+    const json& blowOff = charging.at("blowOff");
+    return {{compressor.at("wheelDiameter_m").get<double>(),
+             compressor.at("peakFlowCoefficient").get<double>(),
+             compressor.at("chokeFlowCoefficient").get<double>(),
+             compressor.at("headCoefficient").get<double>(),
+             compressor.at("shutoffHeadCoefficient").get<double>(),
+             compressor.at("workCoefficient").get<double>(),
+             compressor.at("workSlope").get<double>()},
+            {turbine.at("wheelDiameter_m").get<double>(),
+             turbine.at("flowCapacity_kg_sqrtK_per_sPa").get<double>(),
+             turbine.at("peakEfficiency").get<double>(),
+             turbine.at("optimalBladeSpeedRatio").get<double>(),
+             wastegate.at("flowCapacity_kg_sqrtK_per_sPa").get<double>(),
+             turbine.at("afterburnShare").get<double>()},
+            shaft.at("inertia_kg_m2").get<double>(),
+            shaft.at("friction_Nms").get<double>(),
+            shaft.at("mechanicalEfficiency").get<double>(),
+            rpm(shaft, "initialSpeed_rpm"),
+            air.at("volume_m3").get<double>(),
+            air.at("ductArea_m2").get<double>(),
+            air.at("ductLength_m").get<double>(),
+            air.at("intercoolerEffectiveness").get<double>(),
+            air.at("intercoolerLoss_Pa_s2_per_kg2").get<double>(),
+            air.at("temperatureLag_s").get<double>(),
+            units::kpaToPa(wastegate.at("spring_kPa").get<double>()),
+            units::kpaToPa(wastegate.at("span_kPa").get<double>()),
+            wastegate.at("lag_s").get<double>(),
+            blowOff.at("area_m2").get<double>(),
+            blowOff.at("dischargeCoefficient").get<double>(),
+            units::kpaToPa(blowOff.at("openingDifference_kPa").get<double>()),
+            units::kpaToPa(blowOff.at("closingGauge_kPa").get<double>()),
+            blowOff.at("lag_s").get<double>()};
+}
+
 /// Every cylinder needs a primary pipe and must flow into exactly one collector group.
 void validateExhaustGeometry(const ExhaustGeometry& exhaust, int cylinders) {
     if (exhaust.primaryLength_m.size() != static_cast<std::size_t>(cylinders)) {
@@ -161,6 +221,18 @@ LoadedEngine JsonFileRepository::load(const std::string& engineId) const {
             loaded.push_back(loadTable(sharedDir_ / tables.at(key).get<std::string>(), editable));
         }
 
+        // Tables only charged engines have.
+        const auto loadOptional = [&](const char* key) -> std::optional<Table2D> {
+            if (!tables.contains(key)) {
+                return std::nullopt;
+            }
+            loaded.push_back(loadTable(sharedDir_ / tables.at(key).get<std::string>(), true));
+            return loaded.back().table;
+        };
+        std::optional<Table2D> boostTarget = loadOptional("boostTarget");
+        std::optional<Table2D> wastegateDuty = loadOptional("wastegateDuty");
+        std::optional<Table2D> iatCorrection = loadOptional("iatIgnitionCorrection");
+
         EngineDefinition definition{
             data.at("id").get<std::string>(),
             data.at("name").get<std::string>(),
@@ -189,13 +261,17 @@ LoadedEngine JsonFileRepository::load(const std::string& engineId) const {
              units::kpaToPa(friction.at("fmep_c2_kPa_per_krpm2").get<double>())},
             data.at("accessoryTorque_Nm").get<double>(),
             data.at("exhaust").at("backpressureCoefficient_Pa_s2_per_kg2").get<double>(),
-            {loaded[0].table, loaded[1].table, loaded[2].table, loaded[3].table},
+            {loaded[0].table, loaded[1].table, loaded[2].table, loaded[3].table,
+             std::move(boostTarget), std::move(wastegateDuty), std::move(iatCorrection)},
             parseExhaustGeometry(data.at("exhaust")),
             {rpm(data.at("overrunFuelCut"), "enter_rpm"),
              rpm(data.at("overrunFuelCut"), "exit_rpm"),
              data.at("overrunFuelCut").at("closedThrottle").get<double>()},
             parseAfterburn(data.at("afterburn")),
-            parseDrivetrain(data.at("drivetrain"))};
+            parseDrivetrain(data.at("drivetrain")),
+            parseKnock(data.at("knock")),
+            data.contains("charging") ? std::optional(parseCharging(data.at("charging")))
+                                      : std::nullopt};
 
         const auto cylinders = static_cast<std::size_t>(definition.cylinders);
         if (definition.firingOrder.size() != cylinders ||
@@ -213,6 +289,20 @@ LoadedEngine JsonFileRepository::load(const std::string& engineId) const {
         throw std::runtime_error("invalid engine definition " + path.string() + ": " +
                                  error.what());
     }
+}
+
+std::vector<EngineInfo> JsonFileRepository::list() const {
+    std::vector<EngineInfo> engines;
+    for (const auto& entry : std::filesystem::directory_iterator(sharedDir_ / "engines")) {
+        if (entry.path().extension() == ".json") {
+            const json data = readJson(entry.path());
+            engines.push_back(
+                {data.at("id").get<std::string>(), data.at("name").get<std::string>()});
+        }
+    }
+    std::sort(engines.begin(), engines.end(),
+              [](const EngineInfo& a, const EngineInfo& b) { return a.id < b.id; });
+    return engines;
 }
 
 } // namespace simcore

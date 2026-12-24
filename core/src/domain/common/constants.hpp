@@ -9,11 +9,14 @@ namespace simcore::constants {
 
 inline constexpr double kGasConstantAir_J_kgK = 287.05;
 inline constexpr double kGammaAir = 1.40;
+inline constexpr double kGammaExhaust = 1.33;
+inline constexpr double kCpAir_J_kgK = 1005.0;
 inline constexpr double kCpExhaust_J_kgK = 1150.0;
 inline constexpr double kAfrStoichGasoline = 14.7;
 inline constexpr double kLowerHeatingValueGasoline_J_kg = 43.0e6;
 inline constexpr double kAmbientPressure_Pa = 101'325.0;
-inline constexpr double kAmbientTemperature_K = 298.15; // 25 degC, also intake manifold
+inline constexpr double kAmbientTemperature_K =
+    298.15; // 25 degC, also the manifold without charging
 /// Standard acceleration of gravity (rolling resistance, research.md §8.2).
 inline constexpr double kStandardGravity_m_s2 = 9.80665;
 /// One four-stroke cycle = two revolutions = 4 pi rad (research.md §1.1).

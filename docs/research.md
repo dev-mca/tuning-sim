@@ -272,6 +272,8 @@ Klopfindex K als Funktion von Zündwinkel relativ zu einer Klopfgrenze θ_KL(N, 
 
 θ_KL sinkt mit steigendem Saugrohrdruck und steigender Ansauglufttemperatur und steigt mit der Oktanzahl. K > 0 bedeutet Klopfen. Folgen im Modell: Klopfregelung nimmt Zündung zurück; ohne Regelung Momentverlust und Warnung «Motorschaden-Risiko». Parameter so wählen, dass ein Saugmotor bei Serienzündung knapp nicht klopft und ein Turbo bei +3° unter vollem Boost klopft.
 
+**Umsetzung (ADR 0016):** θ_KL = θ_MBT + Δ(N) − a·(p_m − 100 kPa) − b·(T_m − 25 °C) + c·(ON − 95) − d·(λ − λ_ref). K läuft durch ein Verzögerungsglied (30 ms), das Indizierte Moment sinkt um einen Anteil ∝ K. Regelung: 2° Rücknahme alle 50 ms, Rückkehr mit 1°/s, höchstens 12°. Gegenprobe mit §4.2 im 0D-Modell (Endgas isentrop ab Einlassschluss, `zero_d/autoignition.py`): Turbo bei 4000/min und Serienzündung ∫ ≈ 1,0, bei +3° ≈ 1,2, bei −6° ≈ 0,7. Bei 1500/min ist das Integral auch beim Saugmotor > 1, dort ist das MVM optimistischer.
+
 ---
 
 ## 5. Aufladung
@@ -311,6 +313,13 @@ J_tc ≈ 1·10⁻⁵ bis 1·10⁻⁴ kg·m², Wellendrehzahlen 100 000–250 000
 - **Ladeluftkühler:** T_out = T_in − ε_ic · (T_in − T_amb), ε_ic ≈ 0,6–0,8; Druckverlust Δp ≈ k · ṁ².
 - **Schubumluftventil / BOV:** Wird die Drosselklappe bei Ladedruck geschlossen, öffnet das Ventil (Unterdruck im Saugrohr gegen Ladedruck) und bläst ab: ins Freie (BOV, laut) oder zurück vor den Verdichter (Umluft, leise). Ohne Ventil läuft der Verdichter in die Pumpgrenze → Verdichterpumpen («Flattern», «Stutu»).
 - **Ladestrecke:** Behältermodell wie §2.5 zwischen Verdichter und Drosselklappe (Volumen inkl. Ladeluftkühler, typisch 3–8 l).
+
+### 5.4a Umsetzung in tuning-sim (Iteration 8)
+Verdichter dimensionslos mit c/u, wobei c = ṁ / (ρ_1 · A) die Eintrittsgeschwindigkeit und u die Umfangsgeschwindigkeit des Rads ist. Die isentrope Arbeit Δh_is/u² ist rechts vom Maximum eine Parabel bis zur Stopfgrenze und fällt links davon auf den Wert ohne Durchfluss ab (abgerissene Strömung). Die zugeführte Arbeit folgt aus der Euler-Gleichung, Δh/u² = a − b · c/u; der Wirkungsgrad ist das Verhältnis der beiden. Der Massenstrom ist ein Zustand (Greitzer 1976):
+
+  L/A · dṁ/dt = p_1 · Π_c − Δp_Ladeluftkühler − p_2
+
+Schliesst die Drosselklappe ohne BOV, bleibt p_2 hoch, während der Verdichter weniger aufbaut, und ṁ kippt ins Negative: Das ist das Pumpen, ohne eigenen Effekt. Regler: Duty = Tabelle(N, p_Ziel) + PID(p_Ziel − p_2); Duty 0 % = nur Federdruck.
 
 ### 5.5 Mechanischer Lader (Supercharger)
 Antrieb über Riemen: N_sc = i_belt · N.

@@ -171,7 +171,7 @@ describe('overrun settings in tune files', () => {
   it('are optional, round-trip and are validated', () => {
     expect(createTuneFile('i6', [ve], savedAt).overrun).toBeUndefined();
     const pops = { fuelCut: false, retard_deg: 35, enrichment_pct: 10 };
-    const tune = createTuneFile('i6', [ve], savedAt, pops);
+    const tune = createTuneFile('i6', [ve], savedAt, { overrun: pops });
     expect(parseTuneFile(JSON.stringify(tune)).overrun).toEqual(pops);
     const broken = { ...tune, overrun: { fuelCut: 'no', retard_deg: 1, enrichment_pct: 0 } };
     expect(() => parseTuneFile(JSON.stringify(broken))).toThrow(/overrun settings/);
@@ -182,7 +182,7 @@ describe('launch settings in tune files', () => {
   it('are optional, round-trip and are validated', () => {
     expect(createTuneFile('i6', [ve], savedAt).launch).toBeUndefined();
     const twoStep = { enabled: true, launch_rpm: 4000, retard_deg: 10, flatShift: false };
-    const tune = createTuneFile('i6', [ve], savedAt, undefined, twoStep);
+    const tune = createTuneFile('i6', [ve], savedAt, { launch: twoStep });
     expect(parseTuneFile(JSON.stringify(tune)).launch).toEqual(twoStep);
     const broken = {
       ...tune,
@@ -198,5 +198,28 @@ describe('launch settings in tune files', () => {
       launch: { enabled: true, launch_rpm: 4000, retard_deg: 10 },
     });
     expect(parseTuneFile(text).launch?.flatShift).toBe(false);
+  });
+});
+
+describe('boost and knock settings in tune files', () => {
+  it('are optional, round-trip and are validated', () => {
+    expect(createTuneFile('i6', [ve], savedAt).boost).toBeUndefined();
+    const boost = {
+      closedLoop: true,
+      kp_pct_per_kPa: 0.4,
+      ki_pct_per_kPa_s: 0.8,
+      kd_pct_s_per_kPa: 0.02,
+      overboostCut_kPaAbs: 260,
+      blowOff: 'none' as const,
+    };
+    const knock = { controlEnabled: false, octane_RON: 98 };
+    const tune = createTuneFile('i6', [ve], savedAt, { boost, knock });
+    const parsed = parseTuneFile(JSON.stringify(tune));
+    expect(parsed.boost).toEqual(boost);
+    expect(parsed.knock).toEqual(knock);
+    const badBoost = { ...tune, boost: { ...boost, blowOff: 'vacuum' } };
+    expect(() => parseTuneFile(JSON.stringify(badBoost))).toThrow(/boost settings/);
+    const badKnock = { ...tune, knock: { controlEnabled: true } };
+    expect(() => parseTuneFile(JSON.stringify(badKnock))).toThrow(/knock settings/);
   });
 });

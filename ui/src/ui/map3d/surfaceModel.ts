@@ -136,18 +136,14 @@ export function gridLineIndices(columns: number, rows: number): Uint32Array {
  */
 export function operatingPoint(
   table: TableData,
-  rpm: number,
-  map_kPa: number,
+  xValue: number,
+  yValue: number,
   box: SceneBox = DEFAULT_BOX,
 ): [number, number, number] {
   const scales = surfaceScales(table, box);
-  const clampedRpm = clampToAxis(table.xAxis, rpm);
-  const clampedMap = clampToAxis(table.yAxis, map_kPa);
-  return [
-    scales.x(clampedRpm),
-    scales.y(interpolate(table, clampedRpm, clampedMap)),
-    scales.z(clampedMap),
-  ];
+  const clampedX = clampToAxis(table.xAxis, xValue);
+  const clampedY = clampToAxis(table.yAxis, yValue);
+  return [scales.x(clampedX), scales.y(interpolate(table, clampedX, clampedY)), scales.z(clampedY)];
 }
 
 /**

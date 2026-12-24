@@ -35,12 +35,20 @@ struct LoadedEngine {
     std::vector<TableDescriptor> tables;
 };
 
+/// Entry of the engine selection.
+struct EngineInfo {
+    std::string id;
+    std::string name;
+};
+
 /// Loads engine definitions with their tables.
 class IEngineRepository {
 public:
     virtual ~IEngineRepository() = default;
     /// Throws std::runtime_error if the engine cannot be loaded.
     [[nodiscard]] virtual LoadedEngine load(const std::string& engineId) const = 0;
+    /// All available engines, sorted by id.
+    [[nodiscard]] virtual std::vector<EngineInfo> list() const = 0;
 };
 
 /// Commands from clients; polled by the simulation thread.
@@ -80,6 +88,27 @@ public:
 struct AudioInfo {
     bool available = false;
     std::string device;
+};
+
+/// An open audio device that plays an IAudioRenderer until it is destroyed.
+class IAudioOutput {
+public:
+    virtual ~IAudioOutput() = default;
+    [[nodiscard]] virtual const AudioInfo& info() const noexcept = 0;
+};
+
+/// Request to run another engine; the ids tell who gets the answer.
+struct EngineRequest {
+    std::string clientId;
+    std::string requestId;
+    std::string engineId;
+};
+
+/// Replaces the running engine later, outside of the simulation step.
+class IEngineSwitch {
+public:
+    virtual ~IEngineSwitch() = default;
+    virtual void requestEngine(EngineRequest request) = 0;
 };
 
 /// Monotonic time source (seconds); faked in tests of the real-time loop.

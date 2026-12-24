@@ -15,6 +15,7 @@ public:
     explicit JsonFileRepository(std::filesystem::path sharedDir);
 
     [[nodiscard]] LoadedEngine load(const std::string& engineId) const override;
+    [[nodiscard]] std::vector<EngineInfo> list() const override;
 
 private:
     std::filesystem::path sharedDir_;

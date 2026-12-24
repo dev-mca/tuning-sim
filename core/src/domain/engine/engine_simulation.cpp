@@ -14,12 +14,15 @@ EngineSimulation::EngineSimulation(const EngineDefinition& definition, std::opti
     : definition_(definition), model_(definition, trueVe),
       ecu_(tune ? std::move(*tune) : Tune::fromTables(definition.tables),
            definition.displacement_m3(), definition.revLimit_rad_s,
-           definition.revLimitHysteresis_rad_s, definition.overrunCut),
+           definition.revLimitHysteresis_rad_s, definition.overrunCut, timeStep_s),
       timeStep_s_(timeStep_s),
       speed_rad_s_(initialSpeed_rad_s.value_or(definition.idleSpeed_rad_s)),
       manifoldPressure_Pa_(constants::kAmbientPressure_Pa),
       manifoldTemperature_K_(constants::kAmbientTemperature_K),
-      catalystTemperature_K_(definition.afterburn.catalystInitial_K) {}
+      catalystTemperature_K_(definition.afterburn.catalystInitial_K),
+      charger_(definition.charging ? std::optional<Turbocharger>(*definition.charging)
+                                   : std::nullopt),
+      knock_(definition.knock.scale_deg) {}
 
 SimulationState EngineSimulation::step(double throttle, double loadTorque_Nm) noexcept {
     static_cast<void>(prepare(throttle));
@@ -29,12 +32,31 @@ SimulationState EngineSimulation::step(double throttle, double loadTorque_Nm) no
 const EngineOutputs& EngineSimulation::prepare(double throttle) noexcept {
     const double dt = timeStep_s_;
     pendingThrottle_ = throttle;
-    pendingCommand_ =
-        ecu_.update(speed_rad_s_, manifoldPressure_Pa_, manifoldTemperature_K_, throttle);
+    double upstreamPressure = constants::kAmbientPressure_Pa;
+    if (charger_) {
+        upstreamPressure = charger_->boostPressure_Pa();
+        manifoldTemperature_K_ = charger_->chargeTemperature_K();
+    }
+    pendingCommand_ = ecu_.update(speed_rad_s_, manifoldPressure_Pa_, manifoldTemperature_K_,
+                                  throttle, upstreamPressure);
+    if (charger_) {
+        charger_->updateValves(pendingCommand_.wastegateDuty, ecu_.tune().boost.blowOff,
+                               manifoldPressure_Pa_, dt);
+    }
     integrateManifold(throttle, dt);
-    pendingOutputs_ = model_.evaluate({speed_rad_s_, manifoldPressure_Pa_, manifoldTemperature_K_,
-                                       pendingCommand_.fuelMassPerCycle_kg,
-                                       pendingCommand_.ignition_deg, pendingCommand_.sparkCut});
+    const double turbineRise = charger_ ? charger_->turbinePressureRise_Pa() : 0.0;
+    pendingOutputs_ = model_.evaluate(
+        {speed_rad_s_, manifoldPressure_Pa_, manifoldTemperature_K_,
+         pendingCommand_.fuelMassPerCycle_kg, pendingCommand_.ignition_deg,
+         pendingCommand_.sparkCut, turbineRise, 0.0, ecu_.tune().knock.octane_RON, knock_.index()});
+    knock_.update(pendingOutputs_.knockExcess_deg, dt);
+    ecu_.observeKnock(knock_.index());
+    if (charger_) {
+        charger_->updateShaft(pendingOutputs_.airMassFlow_kg_s + pendingOutputs_.fuelMassFlow_kg_s,
+                              pendingOutputs_.exhaustTemperature_K,
+                              pendingOutputs_.afterburnTemperatureRise_K,
+                              pendingOutputs_.exhaustPressure_Pa - turbineRise, dt);
+    }
     return pendingOutputs_;
 }
 
@@ -46,8 +68,17 @@ SimulationState EngineSimulation::finish(double loadTorque_Nm) noexcept {
     speed_rad_s_ = std::max(0.0, speed_rad_s_ + dt * acceleration);
     updateCatalyst(pendingOutputs_, dt);
     time_s_ += dt;
-    return {time_s_,       speed_rad_s_,    manifoldPressure_Pa_, pendingThrottle_,
-            loadTorque_Nm, pendingCommand_, pendingOutputs_,      catalystTemperature_K_};
+    return {time_s_,
+            speed_rad_s_,
+            manifoldPressure_Pa_,
+            pendingThrottle_,
+            loadTorque_Nm,
+            pendingCommand_,
+            pendingOutputs_,
+            catalystTemperature_K_,
+            manifoldTemperature_K_,
+            knock_.index(),
+            charger_ ? std::optional<ChargingState>(charger_->state()) : std::nullopt};
 }
 
 void EngineSimulation::updateCatalyst(const EngineOutputs& outputs, double dt) noexcept {
@@ -63,15 +94,24 @@ void EngineSimulation::integrateManifold(double throttle, double dt) noexcept {
     const double area = intake::throttleArea_m2(throttle, intakeParameters);
     const double subDt = dt / kManifoldSubsteps;
     double pressure = manifoldPressure_Pa_;
+    double upstreamPressure = constants::kAmbientPressure_Pa;
+    double upstreamTemperature = constants::kAmbientTemperature_K;
     for (int substep = 0; substep < kManifoldSubsteps; ++substep) {
-        const double throttleFlow = intake::orificeMassFlow_kg_s(
-            area, intakeParameters.throttleDischargeCoefficient, constants::kAmbientPressure_Pa,
-            constants::kAmbientTemperature_K, pressure);
+        if (charger_) {
+            upstreamPressure = charger_->boostPressure_Pa();
+            upstreamTemperature = charger_->chargeTemperature_K();
+        }
+        const double throttleFlow =
+            intake::orificeMassFlow_kg_s(area, intakeParameters.throttleDischargeCoefficient,
+                                         upstreamPressure, upstreamTemperature, pressure);
         const double cylinderFlow =
             model_.airMassFlow_kg_s(speed_rad_s_, pressure, manifoldTemperature_K_);
         const double derivative = intake::manifoldPressureDerivative_Pa_s(
             throttleFlow, cylinderFlow, manifoldTemperature_K_, intakeParameters.manifoldVolume_m3);
         pressure = std::max(kMinManifoldPressure_Pa, pressure + subDt * derivative);
+        if (charger_) {
+            charger_->integrateAirPath(throttleFlow, subDt);
+        }
     }
     manifoldPressure_Pa_ = pressure;
 }

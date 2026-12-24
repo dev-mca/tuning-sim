@@ -47,7 +47,8 @@ double catalystHotness(double catalystTemperature_K) noexcept {
 }
 
 acoustic::AcousticParams acousticParams(const SimulationState& state,
-                                        const EngineDefinition& definition) noexcept {
+                                        const EngineDefinition& definition,
+                                        BlowOffType blowOff) noexcept {
     // Reference: a cylinder set completely filled at ambient conditions (VE = 1, §2.2).
     const double fullCharge_kg =
         airDensity_kg_m3(constants::kAmbientPressure_Pa, constants::kAmbientTemperature_K) *
@@ -68,6 +69,15 @@ acoustic::AcousticParams acousticParams(const SimulationState& state,
                                ? kAfterburnEventShare * state.engine.lateCombustionFraction *
                                      catalystHotness(state.catalystTemperature_K)
                                : 0.0;
+    if (state.charging) {
+        const ChargingState& charging = *state.charging;
+        params.turbo = true;
+        params.turboSpeed_rad_s = charging.shaftSpeed_rad_s;
+        params.compressorPressureRatio = charging.compressorPressureRatio;
+        params.compressorFlow_kg_s = charging.compressorFlow_kg_s;
+        params.blowOffFlow_kg_s = charging.blowOffFlow_kg_s;
+        params.blowOffToAtmosphere = blowOff == BlowOffType::Atmospheric;
+    }
     return params;
 }
 

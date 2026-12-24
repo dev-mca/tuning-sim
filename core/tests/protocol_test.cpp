@@ -189,8 +189,8 @@ TEST_CASE("the launch switch is decoded and the state reports launch control") {
 TEST_CASE("charging and drivetrain fields are null until an engine provides them") {
     StateSnapshot state;
     json payload = json::parse(codec().encodeState(state))["payload"];
-    for (const char* field : {"iat_C", "boost_kPa", "turboSpeed_rpm", "wastegateDuty_pct", "gear",
-                              "clutch", "vehicleSpeed_kmh", "wheelTorque_Nm"}) {
+    for (const char* field : {"boost_kPa", "boostTarget_kPa", "turboSpeed_rpm", "wastegateDuty_pct",
+                              "gear", "clutch", "vehicleSpeed_kmh", "wheelTorque_Nm"}) {
         CAPTURE(field);
         CHECK(payload[field].is_null());
     }
@@ -217,4 +217,44 @@ TEST_CASE("setBrake is decoded and clamped") {
     CHECK(decodeAs<SetBrake>(R"({"v":1,"type":"setBrake","payload":{"value":1.7}})").value == 1.0);
     CHECK(decodeAs<SetBrake>(R"({"v":1,"type":"setBrake","payload":{"value":0.3}})").value ==
           doctest::Approx(0.3));
+}
+
+TEST_CASE("boost settings travel in percent per kPa") {
+    const auto command = decodeAs<SetBoostSettings>(
+        R"({"v":1,"type":"setBoostSettings","payload":{"closedLoop":false,"kp_pct_per_kPa":0.5,
+            "ki_pct_per_kPa_s":1.0,"kd_pct_s_per_kPa":0.02,"overboostCut_kPaAbs":250,
+            "blowOff":"none"}})");
+    CHECK_FALSE(command.settings.closedLoop);
+    CHECK(command.settings.kp_per_Pa == doctest::Approx(0.5e-5));
+    CHECK(command.settings.ki_per_Pas == doctest::Approx(1.0e-5));
+    CHECK(command.settings.kd_s_per_Pa == doctest::Approx(0.02e-5));
+    CHECK(command.settings.overboostCut_Pa == doctest::Approx(250.0e3));
+    CHECK(command.settings.blowOff == BlowOffType::None);
+
+    const json payload =
+        json::parse(codec().encode({"", "", BoostSettingsData{command.settings}}))["payload"];
+    CHECK(payload["kp_pct_per_kPa"].get<double>() == doctest::Approx(0.5));
+    CHECK(payload["overboostCut_kPaAbs"].get<double>() == doctest::Approx(250.0));
+    CHECK(payload["blowOff"] == "none");
+}
+
+TEST_CASE("an unknown blow-off valve type is an error") {
+    const DecodeResult result = codec().decode(
+        R"({"v":1,"type":"setBoostSettings","payload":{"closedLoop":true,"kp_pct_per_kPa":0.5,
+            "ki_pct_per_kPa_s":1.0,"kd_pct_s_per_kPa":0.02,"overboostCut_kPaAbs":250,
+            "blowOff":"vacuum"}})",
+        "c");
+    CHECK_FALSE(result.command.has_value());
+    CHECK(result.error.find("blowOff") != std::string::npos);
+}
+
+TEST_CASE("hello lists the selectable engines and how the engine is charged") {
+    const ProtocolCodec turbo(test::loadEngine("i6_30_turbo"), {},
+                              {{"i6_30_na", "NA"}, {"i6_30_turbo", "Turbo"}});
+    const json payload = json::parse(turbo.encodeHello())["payload"];
+    CHECK(payload["engine"]["charging"] == "turbo");
+    CHECK(payload["engine"]["gears"] == 6);
+    REQUIRE(payload["engines"].size() == 2);
+    CHECK(payload["engines"][1]["id"] == "i6_30_turbo");
+    CHECK(json::parse(codec().encodeHello())["payload"]["engine"]["charging"] == "none");
 }

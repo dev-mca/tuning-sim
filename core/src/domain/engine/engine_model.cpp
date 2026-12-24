@@ -78,7 +78,16 @@ EngineOutputs EngineModel::evaluate(const OperatingPoint& point) const noexcept 
     const double mbt_deg = definition_.tables.ignitionMbt.lookup(speed, point.manifoldPressure_Pa);
     const double etaIgnition = ignitionEfficiency(point.ignition_deg, mbt_deg, combustion);
     const double etaLambda = lambdaEfficiency(lambdaActual, combustion);
-    const double etaIndicated = combustion.indicatedEfficiencyBase * etaIgnition * etaLambda;
+    // §4.3: how far the ignition is beyond the knock limit; ongoing knock costs torque.
+    const double knockExcess_deg =
+        fuelBurned > 0.0
+            ? point.ignition_deg -
+                  knock::limit_deg({speed, point.manifoldPressure_Pa, point.manifoldTemperature_K,
+                                    lambdaActual, mbt_deg, point.octane_RON},
+                                   definition_.knock)
+            : knock::kNoCombustionExcess_deg;
+    const double etaIndicated = combustion.indicatedEfficiencyBase * etaIgnition * etaLambda *
+                                knock::torqueFactor(point.knockIndex, definition_.knock);
 
     // §2.6: W_i = m_fuel,burned H_u eta_i ; T_i = W_i / (4 pi)
     const double fuelEnergyPerCycle = fuelBurned * constants::kLowerHeatingValueGasoline_J_kg;
@@ -90,13 +99,14 @@ EngineOutputs EngineModel::evaluate(const OperatingPoint& point) const noexcept 
     const double exhaustFlow = airFlow + fuelFlow;
     const double exhaustPressure =
         constants::kAmbientPressure_Pa +
-        definition_.exhaustBackpressureCoefficient * exhaustFlow * exhaustFlow;
+        definition_.exhaustBackpressureCoefficient * exhaustFlow * exhaustFlow +
+        point.turbinePressureRise_Pa;
     const double frictionTorque =
         meanEffectivePressureToTorque_Nm(definition_.friction.fmep_Pa(speed), displacement_m3_);
     const double pumpingTorque = meanEffectivePressureToTorque_Nm(
         exhaustPressure - point.manifoldPressure_Pa, displacement_m3_);
     // §2.9: T_e = T_i - T_f - T_p - T_aux
-    const double accessoryTorque = definition_.accessoryTorque_Nm;
+    const double accessoryTorque = definition_.accessoryTorque_Nm + point.chargerTorque_Nm;
     const double brakeTorque = indicatedTorque - frictionTorque - pumpingTorque - accessoryTorque;
 
     // §2.10: energy not turned into work or lost to cooling leaves with the exhaust.
@@ -145,7 +155,8 @@ EngineOutputs EngineModel::evaluate(const OperatingPoint& point) const noexcept 
             exhaustPressure,
             exhaustTemperature,
             lateFraction,
-            afterburnRise};
+            afterburnRise,
+            knockExcess_deg};
 }
 
 } // namespace simcore

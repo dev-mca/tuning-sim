@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import type { LaunchSettings } from '../../protocol/messages.ts';
 import { useSnapshot, useStore } from '../../state/StoreContext.ts';
 import { Button } from '../controls/Button.tsx';
+import { SettingSlider } from '../controls/SettingSlider.tsx';
 import { isTypingTarget } from '../keyboard.ts';
 import { Panel } from '../layout/Panel.tsx';
 import { useAnimationFrame } from '../useAnimationFrame.ts';
@@ -137,7 +138,7 @@ export function LaunchPanel() {
           />
           Flat shift (cut the spark while shifting at full throttle)
         </label>
-        <Slider
+        <SettingSlider
           label="Launch speed"
           unit="/min"
           value={launch?.launch_rpm ?? STOCK.launch_rpm}
@@ -149,7 +150,7 @@ export function LaunchPanel() {
             change({ launch_rpm });
           }}
         />
-        <Slider
+        <SettingSlider
           label="Retard while held"
           unit="°"
           value={launch?.retard_deg ?? 0}
@@ -200,39 +201,5 @@ export function LaunchPanel() {
         </span>
       </div>
     </Panel>
-  );
-}
-
-interface SliderProps {
-  label: string;
-  unit: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  disabled: boolean;
-  onChange: (value: number) => void;
-}
-
-function Slider({ label, unit, value, min, max, step, disabled, onChange }: SliderProps) {
-  return (
-    <label className={`flex items-center gap-3 text-sm ${disabled ? 'opacity-40' : ''}`}>
-      <span className="w-44 shrink-0 text-muted">{label}</span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        disabled={disabled}
-        onChange={(event) => {
-          onChange(Number(event.target.value));
-        }}
-        className="h-1.5 flex-1 cursor-pointer accent-accent disabled:cursor-not-allowed"
-      />
-      <span className="w-20 text-right font-mono text-ink tabular-nums">
-        {value.toFixed(0)} {unit}
-      </span>
-    </label>
   );
 }

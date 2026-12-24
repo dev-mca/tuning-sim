@@ -1,9 +1,11 @@
 import { applyCells } from '../../domain/tableEdit.ts';
 import {
+  type BoostSettings,
   type CellValue,
   type ClientMessage,
   type DynoResultPayload,
   type StartRollerRunPayload,
+  type KnockSettings,
   type LaunchSettings,
   type OverrunSettings,
   PROTOCOL_VERSION,
@@ -80,6 +82,17 @@ export class FakeSimSource implements SimSource {
     retard_deg: 0,
     flatShift: false,
   };
+
+  /** Stored and echoed only: the fake engine is naturally aspirated and never knocks. */
+  private boost: BoostSettings = {
+    closedLoop: true,
+    kp_pct_per_kPa: 0.4,
+    ki_pct_per_kPa_s: 0.8,
+    kd_pct_s_per_kPa: 0.02,
+    overboostCut_kPaAbs: 260,
+    blowOff: 'atmospheric',
+  };
+  private knock: KnockSettings = { controlEnabled: true, octane_RON: 95 };
 
   constructor(options: FakeSimSourceOptions = {}) {
     this.reference = toTableSet(referenceTables());
@@ -169,6 +182,25 @@ export class FakeSimSource implements SimSource {
           payload: this.launch,
         });
         return;
+      case 'getBoostSettings':
+        this.emitBoost(message.id);
+        return;
+      case 'setBoostSettings':
+        this.boost = { ...message.payload };
+        this.ack(message.id);
+        this.emitBoost();
+        return;
+      case 'getKnockSettings':
+        this.emitKnock(message.id);
+        return;
+      case 'setKnockSettings':
+        this.knock = { ...message.payload };
+        this.ack(message.id);
+        this.emitKnock();
+        return;
+      case 'loadEngine':
+        this.error(message.id, 'the fake source only has the reference engine');
+        return;
       case 'setLaunchSettings':
         this.setLaunch(message.payload, message.id);
         return;
@@ -195,6 +227,14 @@ export class FakeSimSource implements SimSource {
         this.startRollerRun(message.payload, message.id);
         return;
     }
+  }
+
+  private emitBoost(id?: string): void {
+    this.emit({ v: PROTOCOL_VERSION, type: 'boostSettings', id, payload: this.boost });
+  }
+
+  private emitKnock(id?: string): void {
+    this.emit({ v: PROTOCOL_VERSION, type: 'knockSettings', id, payload: this.knock });
   }
 
   private startSweep(request: StartSweepPayload, id: string | undefined): void {
@@ -325,6 +365,7 @@ export class FakeSimSource implements SimSource {
         simcore: FAKE_VERSION,
         stateRate_Hz: FAKE_STATE_RATE_HZ,
         engine: REFERENCE_ENGINE,
+        engines: [{ id: REFERENCE_ENGINE.id, name: REFERENCE_ENGINE.name }],
         tables: [...this.tune.values()].map(({ id, name, unit, editable }) => ({
           id,
           name,

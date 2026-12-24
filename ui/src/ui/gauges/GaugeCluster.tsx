@@ -32,6 +32,7 @@ function signed(value: number, digits: number): string {
 export function GaugeCluster() {
   const { hello, engineMode } = useSnapshot();
   const revLimit = hello?.engine.revLimit_rpm ?? DEFAULT_REV_LIMIT_RPM;
+  const charged = (hello?.engine.charging ?? 'none') !== 'none';
   const rpmZones: GaugeZone[] = [
     {
       from: revLimit - REDLINE_BAND_RPM - WARN_BAND_RPM,
@@ -50,8 +51,8 @@ export function GaugeCluster() {
         label="MAP"
         unit="kPa"
         min={0}
-        max={120}
-        majorStep={20}
+        max={charged ? 300 : 120}
+        majorStep={charged ? 50 : 20}
         minorPerMajor={4}
         read={(state) => state.map_kPa}
         format={(value) => value.toFixed(0)}

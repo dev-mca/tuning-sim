@@ -7,6 +7,12 @@ from pathlib import Path
 from typing import Any
 
 from tuning_lab import units
+from tuning_lab.charging_parameters import (
+    ChargingParameters,
+    CompressorParameters,
+    TurbineParameters,
+)
+from tuning_lab.knock import KnockParameters
 from tuning_lab.table import Table2D, load_table_si
 
 RPM_PER_KRPM = 1.0e3
@@ -51,6 +57,12 @@ class EngineTables:
     lambda_target: Table2D
     ignition: Table2D
     ignition_mbt: Table2D
+    boost_target: Table2D | None = None
+    """Absolute charge pressure [Pa] over engine speed and pedal; only with a turbocharger."""
+    wastegate_duty: Table2D | None = None
+    """Open-loop wastegate duty (0..1) over engine speed and boost target."""
+    iat_correction: Table2D | None = None
+    """Ignition correction [deg] over intake temperature and manifold pressure."""
 
 
 @dataclass(frozen=True)
@@ -140,6 +152,9 @@ class EngineDefinition:
     overrun_cut: OverrunCutParameters
     afterburn: AfterburnParameters
     drivetrain: DrivetrainParameters
+    knock: KnockParameters
+    charging: ChargingParameters | None = None
+    """None for naturally aspirated engines."""
 
     @property
     def displacement_m3(self) -> float:
@@ -205,6 +220,9 @@ def _engine_from_dict(data: dict[str, Any], shared_dir: Path) -> EngineDefinitio
             lambda_target=load_table_si(shared_dir / tables["lambdaTarget"]),
             ignition=load_table_si(shared_dir / tables["ignition"]),
             ignition_mbt=load_table_si(shared_dir / tables["ignitionMbt"]),
+            boost_target=_optional_table(tables, "boostTarget", shared_dir),
+            wastegate_duty=_optional_table(tables, "wastegateDuty", shared_dir),
+            iat_correction=_optional_table(tables, "iatIgnitionCorrection", shared_dir),
         ),
         overrun_cut=OverrunCutParameters(
             enter_rad_s=units.rpm_to_rad_s(float(data["overrunFuelCut"]["enter_rpm"])),
@@ -222,6 +240,79 @@ def _engine_from_dict(data: dict[str, Any], shared_dir: Path) -> EngineDefinitio
             ),
         ),
         drivetrain=_drivetrain_from_dict(data["drivetrain"]),
+        knock=_knock_from_dict(data["knock"]),
+        charging=_charging_from_dict(data["charging"]) if "charging" in data else None,
+    )
+
+
+def _optional_table(tables: dict[str, str], key: str, shared_dir: Path) -> Table2D | None:
+    return load_table_si(shared_dir / tables[key]) if key in tables else None
+
+
+def _knock_from_dict(data: dict[str, Any]) -> KnockParameters:
+    speeds = tuple(units.rpm_to_rad_s(float(n)) for n in data["limit_rpm"])
+    offsets = tuple(float(o) for o in data["limitOffset_deg"])
+    if len(speeds) != len(offsets) or len(speeds) < 2 or list(speeds) != sorted(set(speeds)):
+        raise ValueError("knock.limit_rpm must increase and match limitOffset_deg")
+    return KnockParameters(
+        limit_speed_rad_s=speeds,
+        limit_offset_deg=offsets,
+        pressure_slope_deg_per_kpa=float(data["pressureSlope_deg_per_kPa"]),
+        temperature_slope_deg_per_k=float(data["temperatureSlope_deg_per_K"]),
+        octane_slope_deg_per_ron=float(data["octaneSlope_deg_per_RON"]),
+        lambda_slope_deg=float(data["lambdaSlope_deg"]),
+        reference_octane_ron=float(data["referenceOctane_RON"]),
+        reference_lambda=float(data["referenceLambda"]),
+        scale_deg=float(data["scale_deg"]),
+        torque_loss_per_index=float(data["torqueLossPerIndex"]),
+    )
+
+
+def _charging_from_dict(data: dict[str, Any]) -> ChargingParameters:
+    if data["type"] != "turbo":
+        raise ValueError(f"unknown charging type {data['type']!r}")
+    compressor = data["compressor"]
+    turbine = data["turbine"]
+    shaft = data["shaft"]
+    air = data["airPath"]
+    wastegate = data["wastegate"]
+    blow_off = data["blowOff"]
+    return ChargingParameters(
+        compressor=CompressorParameters(
+            wheel_diameter_m=float(compressor["wheelDiameter_m"]),
+            peak_flow_coefficient=float(compressor["peakFlowCoefficient"]),
+            choke_flow_coefficient=float(compressor["chokeFlowCoefficient"]),
+            head_coefficient=float(compressor["headCoefficient"]),
+            shutoff_head_coefficient=float(compressor["shutoffHeadCoefficient"]),
+            work_coefficient=float(compressor["workCoefficient"]),
+            work_slope=float(compressor["workSlope"]),
+        ),
+        turbine=TurbineParameters(
+            wheel_diameter_m=float(turbine["wheelDiameter_m"]),
+            flow_capacity=float(turbine["flowCapacity_kg_sqrtK_per_sPa"]),
+            peak_efficiency=float(turbine["peakEfficiency"]),
+            optimal_blade_speed_ratio=float(turbine["optimalBladeSpeedRatio"]),
+            wastegate_capacity=float(wastegate["flowCapacity_kg_sqrtK_per_sPa"]),
+            afterburn_share=float(turbine["afterburnShare"]),
+        ),
+        shaft_inertia_kg_m2=float(shaft["inertia_kg_m2"]),
+        shaft_friction_nm_s=float(shaft["friction_Nms"]),
+        mechanical_efficiency=float(shaft["mechanicalEfficiency"]),
+        initial_shaft_speed_rad_s=units.rpm_to_rad_s(float(shaft["initialSpeed_rpm"])),
+        charge_volume_m3=float(air["volume_m3"]),
+        duct_area_m2=float(air["ductArea_m2"]),
+        duct_length_m=float(air["ductLength_m"]),
+        intercooler_effectiveness=float(air["intercoolerEffectiveness"]),
+        intercooler_loss_coefficient=float(air["intercoolerLoss_Pa_s2_per_kg2"]),
+        charge_temperature_lag_s=float(air["temperatureLag_s"]),
+        wastegate_spring_pa=units.kpa_to_pa(float(wastegate["spring_kPa"])),
+        wastegate_span_pa=units.kpa_to_pa(float(wastegate["span_kPa"])),
+        wastegate_lag_s=float(wastegate["lag_s"]),
+        blow_off_area_m2=float(blow_off["area_m2"]),
+        blow_off_discharge_coefficient=float(blow_off["dischargeCoefficient"]),
+        blow_off_opening_pa=units.kpa_to_pa(float(blow_off["openingDifference_kPa"])),
+        blow_off_closing_gauge_pa=units.kpa_to_pa(float(blow_off["closingGauge_kPa"])),
+        blow_off_lag_s=float(blow_off["lag_s"]),
     )
 
 

@@ -22,6 +22,9 @@ const PRECISION_BY_TABLE: Readonly<Record<string, EditPrecision>> = {
   lambdaTarget: { step: 0.01, decimals: 3 },
   ignition: { step: 0.5, decimals: 1 },
   ignitionMbt: { step: 0.5, decimals: 1 },
+  iatIgnitionCorrection: { step: 0.5, decimals: 1 },
+  boostTarget: { step: 5, decimals: 0 },
+  wastegateDuty: { step: 1, decimals: 0 },
 };
 
 /** Factor between the small step (+/-) and the large step (PageUp/PageDown). */

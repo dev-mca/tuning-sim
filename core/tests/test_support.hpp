@@ -14,6 +14,11 @@ inline const LoadedEngine& referenceEngine() {
     return engine;
 }
 
+/// Any engine from shared/engines.
+inline LoadedEngine loadEngine(const std::string& engineId) {
+    return JsonFileRepository(SIMCORE_TEST_SHARED_DIR).load(engineId);
+}
+
 inline std::string sharedDir() {
     return SIMCORE_TEST_SHARED_DIR;
 }

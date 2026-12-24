@@ -20,6 +20,19 @@ double parseNumber(const std::string& text, const std::string& option) {
     return value;
 }
 
+BlowOffType parseBlowOff(const std::string& text) {
+    if (text == "atmospheric") {
+        return BlowOffType::Atmospheric;
+    }
+    if (text == "recirculating") {
+        return BlowOffType::Recirculating;
+    }
+    if (text == "none") {
+        return BlowOffType::None;
+    }
+    throw std::invalid_argument("--blow-off must be atmospheric, recirculating or none");
+}
+
 class ArgumentReader {
 public:
     explicit ArgumentReader(const std::vector<std::string>& arguments) : arguments_(arguments) {}
@@ -77,6 +90,11 @@ CliParseResult parseCommandLine(const std::vector<std::string>& arguments) {
             } else if (option == "--sound-drive") {
                 options.mode = CliMode::SoundDrive;
                 options.soundDriveFile = reader.value(option);
+            } else if (option == "--sound-boost") {
+                options.mode = CliMode::SoundBoost;
+                options.soundBoostFile = reader.value(option);
+            } else if (option == "--blow-off") {
+                options.blowOff = parseBlowOff(reader.value(option));
             } else if (option == "--no-flat-shift") {
                 options.flatShift = false;
             } else if (option == "--launch-rpm") {
@@ -120,6 +138,9 @@ std::string usageText() {
            "  simcore --sound-drive <file.wav> [--no-flat-shift]\n"
            "                                             launch and flat-shifted drive on the "
            "rollers\n"
+           "  simcore --engine <id> --sound-boost <file.wav>\n"
+           "          [--blow-off atmospheric|recirculating|none]\n"
+           "                                             spool-up and lift-off in 3rd gear\n"
            "  simcore --version | --help\n"
            "options:\n"
            "  --shared <dir>   folder with engines/ and tables/ (default: repository shared/)\n"

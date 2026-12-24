@@ -16,6 +16,7 @@ import {
   setCells,
   smoothCells,
 } from '../../domain/tableEdit.ts';
+import { tablePosition } from '../../domain/operatingPoint.ts';
 import { formatClean } from '../../domain/units.ts';
 import type { CellValue, TableData } from '../../protocol/messages.ts';
 import { useStore } from '../../state/StoreContext.ts';
@@ -112,7 +113,11 @@ export function TableEditor({ table, original }: TableEditorProps) {
     if (layout === null || canvas === null || state === null) {
       return;
     }
-    trail.current.push(fractionalCell(table, state.rpm, state.map_kPa));
+    const position = tablePosition(table, state);
+    if (position === null) {
+      return;
+    }
+    trail.current.push(fractionalCell(table, position.x, position.y));
     if (trail.current.length > CURSOR_TRAIL_LENGTH) {
       trail.current.shift();
     }

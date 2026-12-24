@@ -7,6 +7,9 @@ from collections.abc import Callable
 import pytest
 
 from tuning_lab.golden import (
+    BOOST_COLUMNS,
+    BOOST_FILE_NAME,
+    CHARGED_SWEEPS,
     COLUMNS,
     DRIVE_COLUMNS,
     DRIVE_FILE_NAME,
@@ -17,6 +20,8 @@ from tuning_lab.golden import (
     OVERRUN_FILE_NAME,
     ROLLER_COLUMNS,
     ROLLER_FILE_NAME,
+    GoldenSweepSpec,
+    render_boost_csv,
     render_drive_csv,
     render_golden_csv,
     render_launch_csv,
@@ -76,9 +81,10 @@ def test_launch_golden_file_is_up_to_date() -> None:
     [
         (ROLLER_FILE_NAME, ROLLER_COLUMNS, render_roller_csv, 54),  # 1500..6800 per 100 1/min
         (DRIVE_FILE_NAME, DRIVE_COLUMNS, render_drive_csv, 200),  # 10 s, one row every 50 ms
+        (BOOST_FILE_NAME, BOOST_COLUMNS, render_boost_csv, 250),  # 5 s, one row every 20 ms
     ],
 )
-def test_drivetrain_golden_files_are_up_to_date(
+def test_scenario_golden_files_are_up_to_date(
     file_name: str, columns: tuple[str, ...], render: Callable[[], str], row_count: int
 ) -> None:
     committed = (GOLDEN_DIR / file_name).read_text(encoding="utf-8")
@@ -89,4 +95,16 @@ def test_drivetrain_golden_files_are_up_to_date(
     for row, fresh in zip(rows, fresh_rows, strict=True):
         assert row == pytest.approx(fresh, rel=RELATIVE_TOLERANCE, abs=1.0e-6), (
             f"{file_name} outdated: run `python -m tuning_lab.golden`"
+        )
+
+
+@pytest.mark.parametrize("spec", CHARGED_SWEEPS, ids=lambda spec: spec.engine_id)
+def test_charged_sweep_golden_files_are_up_to_date(spec: GoldenSweepSpec) -> None:
+    header, rows = parse((GOLDEN_DIR / spec.file_name).read_text(encoding="utf-8"))
+    fresh_header, fresh_rows = parse(render_golden_csv(spec))
+    assert header == list(COLUMNS) == fresh_header
+    assert len(rows) == len(fresh_rows)
+    for row, fresh in zip(rows, fresh_rows, strict=True):
+        assert row == pytest.approx(fresh, rel=RELATIVE_TOLERANCE, abs=1.0e-6), (
+            f"{spec.file_name} outdated: run `python -m tuning_lab.golden`"
         )
