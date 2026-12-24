@@ -240,7 +240,7 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 | 10 | Antriebsstrang, Rollenprüfstand, Launch/Flat Shift/Pops | P3 | – | ✅ |
 | 10b | Bremse, Leertaste scrollt nicht mehr (Wunsch des Nutzers) | P3 | – | ✅ |
 | 11 | Zylinderaufgelöstes 0D-Modell (Sound v2) | P1 | Thermodynamik | ✅ |
-| 12 | Tauri-Desktop-App | P3 | Tauri/Rust-Basis | 🟨 |
+| 12 | Tauri-Desktop-App | P3 | Tauri/Rust-Basis | ✅ |
 | 13 | 3D-Kennfeld, 3D-Auto, .msq-Import, Presets | P4 | three.js | 🟨 |
 
 ### Iteration 0 – Repo-Bootstrap
@@ -362,7 +362,8 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 ### Iteration 12 – Tauri-Desktop-App
 - Tauri v2, simcore als Sidecar (`bundle.externalBin`), sauberes Starten/Beenden.
 **Abnahme:** installierbares Paket für mein OS.
-**Weitgehend umgesetzt (2026-11-28, Welle 1, ADR 0009):** `app/` mit Tauri 2.12, simcore als Sidecar (Start, WebSocket-Handshake abwarten, SIGTERM beim Beenden, Parent-Death-Signal), RPM per `npm run build`. 21 Rust-Tests. Offen: Fenster normal schliessen und RPM-Installation vom Nutzer prüfen; CI-Job für `app/`.
+**Weitgehend umgesetzt (2026-11-28, Welle 1, ADR 0009):** `app/` mit Tauri 2.12, simcore als Sidecar (Start, WebSocket-Handshake abwarten, SIGTERM beim Beenden, Parent-Death-Signal), RPM per `npm run build`. 21 Rust-Tests. Offen war danach CI, Port zur Laufzeit und das Schliessen des Fensters.
+**Fertig umgesetzt (2026-12-24):** Nachtrag in ADR 0009. Freier Port, wenn 47800 belegt ist; Sidecar `tuning-sim-simcore`; CI-Job `app`; Schliessen am entpackten Paket geprüft. Die Installation mit `sudo dnf install` macht der Nutzer selbst.
 
 ### Iteration 13 – Extras
 - 3D-Kennfeld (react-three-fiber), einfaches 3D-Auto, .msq-Import, weitere Presets.
@@ -404,7 +405,7 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 - Achsen-Rundung nach Rolle statt nach Einheit (`table_units::axisFromSi`, Aufruf in `protocol.cpp`)
 - 3D-Ansicht: gleiche Tabellenauswahl wie der Editor (Auswahl aus `TablePanel` heben), Bearbeiten in 3D, Panel nur auf Knopfdruck
 - .msq: mit echter TunerStudio-Datei prüfen (Zeilenreihenfolge), stoich aus der Datei statt 14,7
-- Tauri: simcore-Adresse zur Laufzeit statt beim Build, Sidecar umbenennen (`/usr/bin/simcore`), CI-Job für `app/`, AppImage, Lizenzliste per `cargo about`
+- Tauri: AppImage, Lizenzliste per `cargo about`, simcore nach einem Absturz neu starten
 - 0D: Woschni-Verbrennungsterm, Brenndauer-Tabelle; Schwingrohr auf der Ansaugseite
 - Krümmerlänge: Wirkung auf die Ausschiebearbeit (heute nur auf die Luftmasse)
 - Flat Shift: Knaller in der Schaltpause sind leise (Spitzen ~0,1 gegenüber ~0,4 beim 2-Step), Nachverbrennungsstärke für kurze Zündunterbrechungen nachstimmen
