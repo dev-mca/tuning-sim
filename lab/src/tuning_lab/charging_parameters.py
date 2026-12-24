@@ -73,3 +73,51 @@ class ChargingParameters:
     """Pressure difference charge pipe - manifold that opens the valve."""
     blow_off_closing_gauge_pa: float
     blow_off_lag_s: float
+
+
+class SuperchargerType(Enum):
+    ROOTS = "roots"
+    SCREW = "screw"
+    CENTRIFUGAL = "centrifugal"
+
+
+@dataclass(frozen=True)
+class DisplacementParameters:
+    """Roots or twin-screw blower."""
+
+    volume_per_revolution_m3: float
+    volumetric_efficiency: float
+    """Share of the swept volume that is filled at zero pressure rise."""
+    leakage_kg_s_per_pa: float
+    """Flow that slips back through the rotor gaps, per pascal of pressure rise."""
+    isentropic_efficiency: float
+    """eta_sc: 0.5-0.6 Roots (no internal compression), 0.65-0.75 screw (research.md §5.5)."""
+
+
+@dataclass(frozen=True)
+class SuperchargerParameters:
+    type: SuperchargerType
+    displacement: DisplacementParameters | None
+    """Set for ROOTS and SCREW."""
+    compressor: CompressorParameters | None
+    """Set for CENTRIFUGAL."""
+    belt_ratio: float
+    """Stock pulley ratio: input shaft speed / crank speed."""
+    internal_gear_ratio: float
+    """Rotor speed / input shaft speed (step-up gear of a centrifugal charger, otherwise 1)."""
+    drive_efficiency: float
+    """Belt, gears and bearings."""
+    drag_torque_nm: float
+    """Crank torque that belt and bearings always cost."""
+    charge_volume_m3: float
+    duct_area_m2: float
+    duct_length_m: float
+    intercooler_effectiveness: float
+    intercooler_loss_coefficient: float
+    charge_temperature_lag_s: float
+    bypass_area_m2: float
+    bypass_discharge_coefficient: float
+    bypass_opening_pa: float
+    """Pressure drop across the throttle at which the bypass valve starts to open."""
+    bypass_span_pa: float
+    bypass_lag_s: float

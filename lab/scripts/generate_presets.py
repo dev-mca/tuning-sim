@@ -323,7 +323,163 @@ I4_TURBO = Preset(
     }),
 )  # fmt: skip
 
-PRESETS = [I6_TURBO, I4_TURBO]
+CENTRIFUGAL_CHARGER = {
+    "_assumption": "Aftermarket-style centrifugal charger with step-up gear (research.md §5.5), "
+    "wheel model like the turbo compressor (ADR 0016, 0017) [prüfen].",
+    "type": "centrifugal",
+    "drive": {
+        "beltRatio": 2.2,
+        "internalGearRatio": 3.6,
+        "efficiency": 0.94,
+        "dragTorque_Nm": 1.5,
+    },
+    "compressor": merge(I6_TURBO.overrides["charging"]["compressor"], {"wheelDiameter_m": 0.095}),
+    "airPath": {
+        "volume_m3": 0.007,
+        "ductArea_m2": 0.0028,
+        "ductLength_m": 1.2,
+        "intercoolerEffectiveness": 0.70,
+        "intercoolerLoss_Pa_s2_per_kg2": 80000.0,
+        "temperatureLag_s": 0.4,
+    },
+    "bypass": {
+        "area_m2": 1.2e-3,
+        "dischargeCoefficient": 0.7,
+        "openingDifference_kPa": 12.0,
+        "span_kPa": 15.0,
+        "lag_s": 0.01,
+    },
+}
+
+ROOTS_CHARGER = {
+    "_assumption": "Roots blower with modern four-lobe rotors and water-cooled intercooler "
+    "(research.md §5.5, ADR 0017) [prüfen].",
+    "type": "roots",
+    "drive": {
+        "beltRatio": 1.9,
+        "internalGearRatio": 1.0,
+        "efficiency": 0.95,
+        "dragTorque_Nm": 1.5,
+    },
+    "rotors": {
+        "volumePerRevolution_m3": 1.2e-3,
+        "volumetricEfficiency": 0.97,
+        "leakage_kg_s_per_Pa": 2.0e-7,
+        "isentropicEfficiency": 0.58,
+        "lobesPerRotor": 4,
+    },
+    "airPath": {
+        "volume_m3": 0.004,
+        "ductArea_m2": 0.0040,
+        "ductLength_m": 0.4,
+        "intercoolerEffectiveness": 0.70,
+        "intercoolerLoss_Pa_s2_per_kg2": 60000.0,
+        "temperatureLag_s": 0.4,
+    },
+    "bypass": {
+        "area_m2": 2.0e-3,
+        "dischargeCoefficient": 0.7,
+        "openingDifference_kPa": 12.0,
+        "span_kPa": 15.0,
+        "lag_s": 0.01,
+    },
+}
+
+
+def supercharged_i6(preset_id: str, name: str, charger: dict[str, Any]) -> Preset:
+    """Same block as i6_30_turbo, so the dyno compares the chargers and nothing else."""
+    overrides = merge(I6_TURBO.overrides, {
+        "name": name,
+        "_assumption": "i6_30_turbo with a belt-driven charger instead of the turbo, for a fair "
+        "comparison on the dyno (research.md §5.5).",
+        "charging": None,
+        "exhaust": {"backpressureCoefficient_Pa_s2_per_kg2": 300000.0},
+    })  # fmt: skip
+    return Preset(
+        id=preset_id,
+        charged=True,
+        full_load_lambda=0.80,
+        ve_curve=I6_TURBO.ve_curve,
+        mbt_curve=I6_TURBO.mbt_curve,
+        overrides=overrides | {"charging": charger},
+    )
+
+
+I6_ROOTS = supercharged_i6("i6_30_roots", "3.0 l inline six, Roots supercharger", ROOTS_CHARGER)
+I6_CENTRIFUGAL = supercharged_i6(
+    "i6_30_centrifugal", "3.0 l inline six, centrifugal supercharger", CENTRIFUGAL_CHARGER
+)
+
+V8_CROSSPLANE = {
+    "cylinders": 8,
+    "layout": "V",
+    "bankAngle_deg": 90,
+    "bore_m": 0.10325,
+    "stroke_m": 0.0920,
+    "conrodLength_m": 0.155,
+    "_assumption_conrodLength": "Rod/stroke ratio 1.68, typical for a large pushrod V8.",
+    "firingOrder": [1, 8, 7, 2, 6, 5, 4, 3],
+    "firingAngles_deg": [0, 270, 630, 540, 450, 360, 180, 90],
+    "_firingAngles": "Odd cylinders sit in the left bank, even ones in the right. Crossplane: "
+    "each bank fires at uneven 90/180/270 deg intervals, which is the V8 burble (§1.3).",
+    "idle_rpm": 700,
+    "revLimit_rpm": 6500,
+    "inertia_kg_m2": 0.32,
+    "accessoryTorque_Nm": 12.0,
+    "intake": {
+        "manifoldVolume_m3": 0.0065,
+        "throttleDiameter_m": 0.090,
+        "throttleLeakArea_m2": 3.6e-5,
+    },
+    "exhaust": {
+        "backpressureCoefficient_Pa_s2_per_kg2": 90000.0,
+        "manifold": "4-into-1 x2, separate pipes per bank",
+        "primaryLength_m": [0.62, 0.60, 0.55, 0.57, 0.50, 0.52, 0.58, 0.60],
+        "primaryDiameter_m": 0.044,
+        "collectorGroups": [[1, 3, 5, 7], [2, 4, 6, 8]],
+        "collectorLength_m": 2.6,
+        "collectorDiameter_m": 0.065,
+        "mergeGroups": False,
+    },
+    "drivetrain": {
+        "_assumption": "Heavy rear-wheel-drive coupe with a long final drive (research.md §8).",
+        "gearRatios": [2.97, 2.07, 1.43, 1.00, 0.71, 0.57],
+        "finalDriveRatio": 3.42,
+        "vehicleMass_kg": 1850.0,
+        "wheelInertia_kg_m2": 6.5,
+        "clutchMaxTorque_Nm": 1400.0,
+    },
+}
+
+V8_SUPERCHARGED = Preset(
+    id="v8_62_supercharged",
+    charged=True,
+    full_load_lambda=0.80,
+    ve_curve=([800, 1500, 2500, 3500, 4500, 5500, 6500, 7500],
+              [0.78, 0.86, 0.92, 0.96, 0.97, 0.94, 0.88, 0.76]),
+    mbt_curve=([800, 1500, 2500, 3500, 4500, 5500, 6500, 7500],
+               [12.0, 18.0, 23.0, 26.0, 28.0, 30.0, 31.0, 32.0]),
+    overrides=merge(V8_CROSSPLANE, {
+        "name": "6.2 l crossplane V8, twin-screw supercharger",
+        "_assumption": "Large pushrod V8 with a twin-screw blower in the V, about 430 kW "
+        "(research.md §10); estimates, not a production engine.",
+        "compressionRatio": 9.1,
+        "knock": CHARGED_KNOCK,
+        "charging": merge(ROOTS_CHARGER, {
+            "_assumption": "Twin-screw blower: internal compression, so more efficient than a "
+            "Roots blower (research.md §5.5, ADR 0017) [prüfen].",
+            "type": "screw",
+            "drive": {"beltRatio": 2.2, "dragTorque_Nm": 3.0},
+            "rotors": {"volumePerRevolution_m3": 2.0e-3, "leakage_kg_s_per_Pa": 2.5e-7,
+                       "isentropicEfficiency": 0.70},
+            "airPath": {"volume_m3": 0.006, "ductArea_m2": 0.0060,
+                        "intercoolerLoss_Pa_s2_per_kg2": 18000.0},
+            "bypass": {"area_m2": 4.0e-3},
+        }),
+    }),
+)  # fmt: skip
+
+PRESETS = [I6_TURBO, I4_TURBO, I6_ROOTS, I6_CENTRIFUGAL, V8_SUPERCHARGED]
 
 
 def write_preset(preset: Preset, base: dict[str, Any]) -> None:

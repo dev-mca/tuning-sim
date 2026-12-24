@@ -51,6 +51,8 @@ Nicht definierte Werte (z. B. λ während der Schubabschaltung) werden als `null
 | `setBoostSettings` | alle Felder von `boostSettings` (kp 0..10, ki 0..100, kd 0..1, Überdruck 110..350 kPa abs) | `ack` oder `error`; danach `boostSettings` an alle |
 | `getKnockSettings` | `{}` | `knockSettings` |
 | `setKnockSettings` | `{ "controlEnabled": true, "octane_RON": 98 }` (Oktan 85..115) | `ack` oder `error`; danach `knockSettings` an alle |
+| `getSuperchargerSettings` | `{}` | `superchargerSettings`; `error` bei Motoren ohne Kompressor |
+| `setSuperchargerSettings` | `{ "beltRatio": 2.4 }` (Riemenübersetzung 1,0..3,5) | `ack` oder `error`; danach `superchargerSettings` an alle |
 | `loadEngine` | `{ "id": "i6_30_turbo" }` (nur IDs aus `hello.engines`) | `ack`, danach ein neues `hello` an alle; oder `error` |
 
 - `x`/`y` sind Indizes (Spalte = Bin der x-Achse, Zeile = Bin der y-Achse; meist Drehzahl und MAP), `value` in der Einheit der Tabelle.
@@ -107,6 +109,10 @@ Seit Iteration 8 ist `iat_C` immer eine Zahl (Temperatur hinter dem Ladeluftküh
 `boostTarget_kPa` sind **relativ** zum Umgebungsdruck, `map_kPa` bleibt absolut; bei Saugmotoren sind
 alle Turbo-Felder `null`. Dazu `blowOff` (Schubumluftventil offen), `surge` (Luft strömt rückwärts
 durch den Verdichter) und `knockIndex` (0 = kein Klopfen, über 1 = stark).
+Seit Iteration 9 zusätzlich `superchargerSpeed_rpm`, `superchargerPower_kW` (Leistung am Riemen) und
+`bypass_pct` (0 = zu); `null` ohne Kompressor. `boost_kPa` gilt auch für Kompressormotoren, die
+Turbo-Felder sind dort `null`. `hello.engine.charging` ist `none`, `turbo`, `roots`, `screw` oder
+`centrifugal`.
 
 ### `boostSettings` / `knockSettings` (Antwort auf `get…`, Broadcast nach `set…`)
 ```json
@@ -116,6 +122,12 @@ durch den Verdichter) und `knockIndex` (0 = kein Klopfen, über 1 = stark).
 { "v": 1, "type": "knockSettings", "payload": { "controlEnabled": true, "octane_RON": 95 } }
 ```
 `blowOff`: `atmospheric`, `recirculating` oder `none` (dann pumpt der Verdichter beim Gaswegnehmen).
+
+### `superchargerSettings` (Antwort auf `getSuperchargerSettings`, Broadcast nach `set…`)
+```json
+{ "v": 1, "type": "superchargerSettings", "payload": { "beltRatio": 2.2 } }
+```
+`beltRatio` = Drehzahl der Lader-Eingangswelle / Motordrehzahl. Kleinere Riemenscheibe = mehr Druck.
 
 ### `overrunSettings` (Antwort auf `getOverrunSettings`, Broadcast nach `setOverrunSettings`)
 ```json

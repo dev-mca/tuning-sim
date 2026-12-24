@@ -120,15 +120,16 @@ CI: `.github/workflows/ci.yml` führt bei jedem Push auf `main` und `iter/**` al
 ## Aktueller Stand
 
 - Letzte Arbeit: **Welle 1 (2026-11-28)** mit 5 parallelen Agents gemerged: Origin-Check + Achsen-Rundung (core), 0D-Prototyp (lab, Iteration 11 🟨), Tauri-Hülle `app/` (12 🟨), 3D-Kennfeld + .msq-Import (13 🟨). Details plan.md §8.
+- Iteration **9 – Kompressor ✅** (2026-12-24, ADR 0017): Roots, Schraube, Zentrifugal; Riemenscheibe einstellbar.
 - Iteration **8 – Turbo ✅** (2026-12-24, ADR 0016): Motorwechsel zur Laufzeit, Boost- und Klopf-Panel.
 - Iteration **7c – 2-Step im Stand ✅** (2026-11-28, ADR 0014).
 - Iteration **10a – Protokoll-Vertrag ✅** (2026-11-28).
 - Iteration **10 – Antriebsstrang ✅** (2026-11-28, ADR 0015): Auto steht immer auf der Rolle, im Leerlauf dreht der Motor frei wie früher.
 - Iteration **10b – Bremse ✅** (2026-11-28): Taste B; Leertaste scrollt nicht mehr.
-- Nächste Iteration: **9 – Kompressor** (danach 11, 12, 13 fertigstellen).
+- Nächste Iteration: **11 – 0D-Modell / Sound v2** (danach 12, 13 fertigstellen).
 - System des Nutzers: Fedora Linux 43 (KDE), GCC 15.3.1, CMake 3.31.11, Ninja 1.13.1, clang-format 21.1.8, Python 3.14.10, Node 22.23.5/npm 10.9.9, git 2.56.1, gh 2.87.3 (kein clang++). Details und Bibliotheksversionen: `docs/setup.md`
 - GitHub: https://github.com/dev-mca/tuning-sim (**öffentlich**), Remote via SSH, Branch `main`
-- ADRs: 0001 Architektur, 0002 doctest, 0003 Sound-Ansatz (Impulsmodell + Wellenleiter), 0004 IXWebSocket, 0005 UI-Zustand/Rendering, 0006 Live-Verbindung/Tune-Dateien, 0007 Sound in simcore, 0008 Pops & Bangs, 0009 Tauri-Hülle, 0010 0D-Modell (Lab), 0011 Origin-Check, 0012 .msq-Import, 0013 3D-Kennfeld, 0014 2-Step, 0015 Antriebsstrang, 0016 Turbo/Klopfen/Motorwechsel
+- ADRs: 0001 Architektur, 0002 doctest, 0003 Sound-Ansatz (Impulsmodell + Wellenleiter), 0004 IXWebSocket, 0005 UI-Zustand/Rendering, 0006 Live-Verbindung/Tune-Dateien, 0007 Sound in simcore, 0008 Pops & Bangs, 0009 Tauri-Hülle, 0010 0D-Modell (Lab), 0011 Origin-Check, 0012 .msq-Import, 0013 3D-Kennfeld, 0014 2-Step, 0015 Antriebsstrang, 0016 Turbo/Klopfen/Motorwechsel, 0017 Kompressor
 - simcore (`core/src/`): `domain/` (Table1D/2D, Saugrohr, MVM inkl. Nachverbrennung, ECU mit Begrenzer + Schubabschaltung + Schub-Einstellungen, Kat-Temperatur, Dyno/SweepRun; bitgenau wie lab, Golden Files Sweep + Overrun), `acoustic/` + `dsp/` (Bibliothek `simcore_acoustic`: Pulse, Wellenleiter, Nachverbrennungs-Knaller, `AcousticParams` → `SoundTarget`), `ports/` (Interfaces inkl. `IAcousticSink`), `adapters/` (JSON-Repository, Protokoll-Codec, MessageBus, WebSocket-Server, CSV, WAV, miniaudio `AudioOutput`), `app/` (SimulationService, RealtimeRunner, `SoundRenderer`, `engine_acoustics`, `sound_sweep`, CLI, main), `concurrency/` (SPSC-Queue, Triple Buffer). Protokoll v1: `docs/interface.md`.
 - UI-Cockpit (`ui/src/`, Übersicht in `ui/README.md`): Port `sim/SimSource.ts`, `sim/fake/FakeSimSource` (Protokoll v1, Daten aus `shared/`), `state/simStore.ts`, Gauges (SVG), Tabelleneditor (Canvas), Dyno (uPlot). `App.tsx` wählt die Quelle (Live = `sim/live/WebSocketSimSource`, Fake), Tunes als JSON in der UI (`domain/tuneFile.ts`).
 - Lab (Referenz für den C++-Port in Iteration 4): MVM, ECU, Dyno in `lab/src/tuning_lab/` (Übersicht in `lab/README.md`); Referenzmotor `shared/engines/i6_30_na.json`, Tabellen `shared/tables/i6_30_na/`, Golden File `shared/golden/i6_30_na_sweep.csv`. Ergebnis Serie: 304 Nm, 196 kW, bmep 12,8 bar, Leerlauf 765/min bei 30 kPa.
@@ -165,5 +166,6 @@ CI: `.github/workflows/ci.yml` führt bei jedem Push auf `main` und `iter/**` al
 - 2026-11-28: Blockiert ein Hook einen Bash-Befehl, läuft **nichts** davon, auch Dateiänderungen davor nicht. Danach prüfen, ob die Änderung wirklich drin ist.
 - 2026-11-28: Antriebsstrang: `EngineSimulation::step` ist in `prepare()` + `finish(load)` geteilt (Lab und C++ gleich); die Kupplung sitzt dazwischen. Golden Files bleiben bitgleich, weil `step()` = prepare + finish dieselbe Rechenreihenfolge hat.
 - 2026-12-24: Neue Motoren entstehen in `lab/scripts/generate_presets.py` (JSON + Tabellen), nie von Hand editieren. Danach `python -m tuning_lab.golden`.
+- 2026-12-24: Tests mit echtem Socket brauchen je einen eigenen Port, sonst stören sie sich bei `ctest -j`. Neue Tonquellen im Pegel gegen den Auspuff prüfen (Verhältnis der Effektivwerte), nicht nur auf Clipping.
 - 2026-11-28: Gehaltene Tasten (Leertaste, L, C, B) senden Wiederholungen: `preventDefault` bei jeder, Aktion nur beim ersten Ereignis (bzw. Store filtert doppelte Werte).
 - 2026-11-18: GitHub blockiert Pushes mit privater Commit-Mail (GH007). In diesem Repo ist lokal `user.email` = GitHub-Noreply-Adresse gesetzt. Nicht ändern, das Repo ist öffentlich.

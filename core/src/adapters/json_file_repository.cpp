@@ -136,23 +136,75 @@ KnockParameters parseKnock(const json& knock) {
             knock.at("torqueLossPerIndex").get<double>()};
 }
 
-ChargingParameters parseCharging(const json& charging) {
-    if (const auto type = charging.at("type").get<std::string>(); type != "turbo") {
-        throw std::runtime_error("unknown charging type '" + type + "'");
+constexpr const char* kTurboType = "turbo"; // the other charging types are superchargers
+
+CompressorParameters parseCompressor(const json& compressor) {
+    return {compressor.at("wheelDiameter_m").get<double>(),
+            compressor.at("peakFlowCoefficient").get<double>(),
+            compressor.at("chokeFlowCoefficient").get<double>(),
+            compressor.at("headCoefficient").get<double>(),
+            compressor.at("shutoffHeadCoefficient").get<double>(),
+            compressor.at("workCoefficient").get<double>(),
+            compressor.at("workSlope").get<double>()};
+}
+
+SuperchargerType parseSuperchargerType(const std::string& type) {
+    if (type == "roots") {
+        return SuperchargerType::Roots;
     }
-    const json& compressor = charging.at("compressor");
+    if (type == "screw") {
+        return SuperchargerType::Screw;
+    }
+    if (type == "centrifugal") {
+        return SuperchargerType::Centrifugal;
+    }
+    throw std::runtime_error("unknown charging type '" + type + "'");
+}
+
+SuperchargerParameters parseSupercharger(const json& charging) {
+    const SuperchargerType type = parseSuperchargerType(charging.at("type").get<std::string>());
+    std::optional<DisplacementParameters> displacement;
+    std::optional<CompressorParameters> compressor;
+    if (type == SuperchargerType::Centrifugal) {
+        compressor = parseCompressor(charging.at("compressor"));
+    } else {
+        const json& rotors = charging.at("rotors");
+        displacement = {rotors.at("volumePerRevolution_m3").get<double>(),
+                        rotors.at("volumetricEfficiency").get<double>(),
+                        rotors.at("leakage_kg_s_per_Pa").get<double>(),
+                        rotors.at("isentropicEfficiency").get<double>(),
+                        rotors.at("lobesPerRotor").get<int>()};
+    }
+    const json& drive = charging.at("drive");
+    const json& air = charging.at("airPath");
+    const json& bypass = charging.at("bypass");
+    return {type,
+            displacement,
+            compressor,
+            drive.at("beltRatio").get<double>(),
+            drive.at("internalGearRatio").get<double>(),
+            drive.at("efficiency").get<double>(),
+            drive.at("dragTorque_Nm").get<double>(),
+            air.at("volume_m3").get<double>(),
+            air.at("ductArea_m2").get<double>(),
+            air.at("ductLength_m").get<double>(),
+            air.at("intercoolerEffectiveness").get<double>(),
+            air.at("intercoolerLoss_Pa_s2_per_kg2").get<double>(),
+            air.at("temperatureLag_s").get<double>(),
+            bypass.at("area_m2").get<double>(),
+            bypass.at("dischargeCoefficient").get<double>(),
+            units::kpaToPa(bypass.at("openingDifference_kPa").get<double>()),
+            units::kpaToPa(bypass.at("span_kPa").get<double>()),
+            bypass.at("lag_s").get<double>()};
+}
+
+ChargingParameters parseCharging(const json& charging) {
     const json& turbine = charging.at("turbine");
     const json& shaft = charging.at("shaft");
     const json& air = charging.at("airPath");
     const json& wastegate = charging.at("wastegate");
     const json& blowOff = charging.at("blowOff");
-    return {{compressor.at("wheelDiameter_m").get<double>(),
-             compressor.at("peakFlowCoefficient").get<double>(),
-             compressor.at("chokeFlowCoefficient").get<double>(),
-             compressor.at("headCoefficient").get<double>(),
-             compressor.at("shutoffHeadCoefficient").get<double>(),
-             compressor.at("workCoefficient").get<double>(),
-             compressor.at("workSlope").get<double>()},
+    return {parseCompressor(charging.at("compressor")),
             {turbine.at("wheelDiameter_m").get<double>(),
              turbine.at("flowCapacity_kg_sqrtK_per_sPa").get<double>(),
              turbine.at("peakEfficiency").get<double>(),
@@ -212,6 +264,9 @@ LoadedEngine JsonFileRepository::load(const std::string& engineId) const {
         const json& combustion = data.at("combustion");
         const json& friction = data.at("friction");
         const json& tables = data.at("tables");
+        const auto charging = data.find("charging");
+        const bool turbo =
+            charging != data.end() && charging->at("type").get<std::string>() == kTurboType;
 
         // ECU tune tables are editable; ignitionMbt is a property of the engine model.
         constexpr std::array kTableKeys = {"ve", "lambdaTarget", "ignition", "ignitionMbt"};
@@ -270,8 +325,9 @@ LoadedEngine JsonFileRepository::load(const std::string& engineId) const {
             parseAfterburn(data.at("afterburn")),
             parseDrivetrain(data.at("drivetrain")),
             parseKnock(data.at("knock")),
-            data.contains("charging") ? std::optional(parseCharging(data.at("charging")))
-                                      : std::nullopt};
+            turbo ? std::optional(parseCharging(*charging)) : std::nullopt,
+            charging != data.end() && !turbo ? std::optional(parseSupercharger(*charging))
+                                             : std::nullopt};
 
         const auto cylinders = static_cast<std::size_t>(definition.cylinders);
         if (definition.firingOrder.size() != cylinders ||

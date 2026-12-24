@@ -130,6 +130,9 @@ def turbine_efficiency(blade_speed_ratio: float, turbine: TurbineParameters) -> 
 class Turbocharger:
     """Dynamic state of the charging system; stepped by EngineSimulation."""
 
+    drive_torque_nm = 0.0
+    """The exhaust gas drives the shaft, not the crank."""
+
     def __init__(
         self, parameters: ChargingParameters, blow_off: BlowOffType = BlowOffType.ATMOSPHERIC
     ) -> None:
@@ -174,7 +177,13 @@ class Turbocharger:
             surging=self._surging,
         )
 
-    def update_valves(self, wastegate_duty: float, manifold_pressure_pa: float, dt: float) -> None:
+    def update_valves(
+        self,
+        wastegate_duty: float,
+        manifold_pressure_pa: float,
+        _engine_speed_rad_s: float,
+        dt: float,
+    ) -> None:
         """Wastegate actuator and blow-off valve (research.md §5.4), once per time step."""
         p = self._parameters
         # The solenoid bleeds boost off the actuator: more duty = less pressure on the diaphragm

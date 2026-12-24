@@ -23,11 +23,15 @@ struct AcousticParams {
     double afterburnRate = 0.0;
 
     // Charging system (research.md §6.6); all zero on a naturally aspirated engine.
-    bool turbo = false; // the turbine damps the exhaust pulses
-    double turboSpeed_rad_s = 0.0;
+    bool turbo = false;                 // the turbine damps the exhaust pulses
+    double compressorSpeed_rad_s = 0.0; // turbo or centrifugal supercharger
     double compressorPressureRatio = 1.0;
     double compressorFlow_kg_s = 0.0; // negative during surge
     double blowOffFlow_kg_s = 0.0;
+    bool supercharged = false; // boost without a turbine: the exhaust stays loud
+    /// Delivery pulses of a Roots or screw blower per second (2 lobes per rotor and turn).
+    double blowerPulse_Hz = 0.0;
+    double blowerPressureRatio = 1.0;
     bool blowOffToAtmosphere = false; // false: recirculated into the intake, much quieter
 };
 
@@ -45,6 +49,11 @@ inline constexpr float kTurbineBrightness = 0.85F;
 /// Knock-limited turbo engines ignite 10-15 deg after MBT even when well tuned; their dense
 /// charge burns fast, so only this share of the retard dulls the tone.
 inline constexpr double kTurboRetardShare = 0.35;
+/// Supercharged engines keep their full exhaust note; a little less than the charge asks for,
+/// so that the mix stays below the limiter.
+inline constexpr double kSuperchargedAmplitude = 0.75;
+/// Pressure rise that gives the full whine (research.md §6.6).
+inline constexpr double kFullWhinePressureRise = 0.7;
 /// Highest charge that still makes the exhaust louder (about 1 bar of boost).
 inline constexpr double kMaxChargeRatio = 2.0;
 /// Whistle tone per shaft revolution. The real blade-pass tone (6 per turn) lies mostly above

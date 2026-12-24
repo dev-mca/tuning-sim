@@ -10,12 +10,17 @@ from tuning_lab import units
 from tuning_lab.charging_parameters import (
     ChargingParameters,
     CompressorParameters,
+    DisplacementParameters,
+    SuperchargerParameters,
+    SuperchargerType,
     TurbineParameters,
 )
 from tuning_lab.knock import KnockParameters
 from tuning_lab.table import Table2D, load_table_si
 
 RPM_PER_KRPM = 1.0e3
+TURBO_TYPE = "turbo"
+"""charging.type of a turbocharger; the other types are superchargers."""
 
 
 @dataclass(frozen=True)
@@ -155,6 +160,8 @@ class EngineDefinition:
     knock: KnockParameters
     charging: ChargingParameters | None = None
     """None for naturally aspirated engines."""
+    supercharger: SuperchargerParameters | None = None
+    """Belt-driven charger; an engine has at most one of the two."""
 
     @property
     def displacement_m3(self) -> float:
@@ -175,6 +182,8 @@ def _engine_from_dict(data: dict[str, Any], shared_dir: Path) -> EngineDefinitio
     combustion = data["combustion"]
     friction = data["friction"]
     tables = data["tables"]
+    charging = data.get("charging", {})
+    charging_type = charging.get("type")
     cylinders = int(data["cylinders"])
     firing_angles = tuple(float(a) for a in data["firingAngles_deg"])
     if len(firing_angles) != cylinders or len(data["firingOrder"]) != cylinders:
@@ -241,7 +250,10 @@ def _engine_from_dict(data: dict[str, Any], shared_dir: Path) -> EngineDefinitio
         ),
         drivetrain=_drivetrain_from_dict(data["drivetrain"]),
         knock=_knock_from_dict(data["knock"]),
-        charging=_charging_from_dict(data["charging"]) if "charging" in data else None,
+        charging=_charging_from_dict(charging) if charging_type == TURBO_TYPE else None,
+        supercharger=(
+            _supercharger_from_dict(charging) if charging_type not in (None, TURBO_TYPE) else None
+        ),
     )
 
 
@@ -268,25 +280,63 @@ def _knock_from_dict(data: dict[str, Any]) -> KnockParameters:
     )
 
 
+def _compressor_from_dict(data: dict[str, Any]) -> CompressorParameters:
+    return CompressorParameters(
+        wheel_diameter_m=float(data["wheelDiameter_m"]),
+        peak_flow_coefficient=float(data["peakFlowCoefficient"]),
+        choke_flow_coefficient=float(data["chokeFlowCoefficient"]),
+        head_coefficient=float(data["headCoefficient"]),
+        shutoff_head_coefficient=float(data["shutoffHeadCoefficient"]),
+        work_coefficient=float(data["workCoefficient"]),
+        work_slope=float(data["workSlope"]),
+    )
+
+
+def _supercharger_from_dict(data: dict[str, Any]) -> SuperchargerParameters:
+    kind = SuperchargerType(data["type"])
+    centrifugal = kind is SuperchargerType.CENTRIFUGAL
+    drive = data["drive"]
+    air = data["airPath"]
+    bypass = data["bypass"]
+    displacement = None
+    if not centrifugal:
+        rotors = data["rotors"]
+        displacement = DisplacementParameters(
+            volume_per_revolution_m3=float(rotors["volumePerRevolution_m3"]),
+            volumetric_efficiency=float(rotors["volumetricEfficiency"]),
+            leakage_kg_s_per_pa=float(rotors["leakage_kg_s_per_Pa"]),
+            isentropic_efficiency=float(rotors["isentropicEfficiency"]),
+        )
+    return SuperchargerParameters(
+        type=kind,
+        displacement=displacement,
+        compressor=_compressor_from_dict(data["compressor"]) if centrifugal else None,
+        belt_ratio=float(drive["beltRatio"]),
+        internal_gear_ratio=float(drive["internalGearRatio"]),
+        drive_efficiency=float(drive["efficiency"]),
+        drag_torque_nm=float(drive["dragTorque_Nm"]),
+        charge_volume_m3=float(air["volume_m3"]),
+        duct_area_m2=float(air["ductArea_m2"]),
+        duct_length_m=float(air["ductLength_m"]),
+        intercooler_effectiveness=float(air["intercoolerEffectiveness"]),
+        intercooler_loss_coefficient=float(air["intercoolerLoss_Pa_s2_per_kg2"]),
+        charge_temperature_lag_s=float(air["temperatureLag_s"]),
+        bypass_area_m2=float(bypass["area_m2"]),
+        bypass_discharge_coefficient=float(bypass["dischargeCoefficient"]),
+        bypass_opening_pa=units.kpa_to_pa(float(bypass["openingDifference_kPa"])),
+        bypass_span_pa=units.kpa_to_pa(float(bypass["span_kPa"])),
+        bypass_lag_s=float(bypass["lag_s"]),
+    )
+
+
 def _charging_from_dict(data: dict[str, Any]) -> ChargingParameters:
-    if data["type"] != "turbo":
-        raise ValueError(f"unknown charging type {data['type']!r}")
-    compressor = data["compressor"]
     turbine = data["turbine"]
     shaft = data["shaft"]
     air = data["airPath"]
     wastegate = data["wastegate"]
     blow_off = data["blowOff"]
     return ChargingParameters(
-        compressor=CompressorParameters(
-            wheel_diameter_m=float(compressor["wheelDiameter_m"]),
-            peak_flow_coefficient=float(compressor["peakFlowCoefficient"]),
-            choke_flow_coefficient=float(compressor["chokeFlowCoefficient"]),
-            head_coefficient=float(compressor["headCoefficient"]),
-            shutoff_head_coefficient=float(compressor["shutoffHeadCoefficient"]),
-            work_coefficient=float(compressor["workCoefficient"]),
-            work_slope=float(compressor["workSlope"]),
-        ),
+        compressor=_compressor_from_dict(data["compressor"]),
         turbine=TurbineParameters(
             wheel_diameter_m=float(turbine["wheelDiameter_m"]),
             flow_capacity=float(turbine["flowCapacity_kg_sqrtK_per_sPa"]),

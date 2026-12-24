@@ -31,7 +31,8 @@ of the "Launch control · 2-step" panel (ADR 0014). Hold `L` (or the Launch butt
 throttle for the 2-step; release to launch. The 'Gearbox · roller dyno' panel shifts with
 `E`/`Q` and presses the clutch with `C` and the brake with `B` (ADR 0015); 1st gear, hold `C`, floor it, release `C`
 launches the car. 'Roller run' in the dyno panel measures power at the wheels.
-The engine list at the top loads another engine; turbo engines add the 'Boost' panel (ADR 0016).
+The engine list at the top loads another engine; turbo engines add the 'Boost' panel (ADR 0016),
+supercharged ones the 'Supercharger' panel with the pulley slider (ADR 0017).
 
 ## Structure (iterations 5 and 6, ADR 0005/0006)
 

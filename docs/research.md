@@ -330,6 +330,8 @@ Antrieb über Riemen: N_sc = i_belt · N.
 - **Zentrifugal:** Verdichterkennfeld wie §5.1, aber Drehzahl fest an den Motor gekoppelt → Ladedruck steigt etwa quadratisch mit der Drehzahl.
 - Das Antriebsmoment T_aux = P_sc / ω wird vom Motormoment abgezogen (§2.9). Bypass-Ventil öffnet in der Teillast und senkt die Antriebsleistung.
 
+**Umsetzung (ADR 0017):** ṁ_sc = η_v,sc · ρ_1 · V_sc · n_sc − k_leak · (p_2 − p_amb), dazu Reib- und Riemenverlust: T_aux = T_drag + P_sc / (η_belt · ω). Der Bypass öffnet linear ab 12 kPa Druckabfall an der Drosselklappe. Der Zentrifugallader benutzt Rad und Ladestrecke aus §5.4a. Gleicher 3,0-l-Block im Vergleich: Roots ab 1000/min etwa 150 kPa, Zentrifugal erst bei 6400/min 147 kPa, der Turbo braucht bis ~2400/min, hat danach aber das höchste Moment, weil er die Kurbelwelle nicht belastet.
+
 ---
 
 ## 6. Akustik: Motorsound
@@ -388,7 +390,7 @@ Für lange IRs (> 256 Samples) **partitionierte FFT-Faltung** (Uniformly Partiti
 - **Turbopfeifen:** Die Schaufelpassierfrequenz f_BPF = (N_tc/60) · z_Schaufeln liegt bei 150 000/min und 6+6 Schaufeln bei 15–30 kHz, also teils über dem Hörbereich. Das typisch hörbare «Spool»-Pfeifen besteht aus Subharmonischen, Drehklang der Welle und gefiltertem Strömungsrauschen im Bereich ≈ 2–8 kHz. Modell: ein oder mehrere Sinustöne mit f ∝ N_tc (in den Hörbereich skaliert, mit `pitchScale` einstellbar), Amplitude ∝ Massenstrom und Π_c, plus bandpassgefiltertes Rauschen. Ehrlich dokumentieren, dass hier eine künstlerische Skalierung im Spiel ist.
 - **BOV:** Abblasimpuls aus gefiltertem Rauschen (Bandpass ≈ 1–5 kHz) mit schnellem Anstieg und Abklingzeit 0,2–0,6 s; Amplitude und Dauer ∝ Ladedruck beim Öffnen.
 - **Verdichterpumpen (ohne BOV):** periodische Rückströmung mit wenigen bis ≈ 20 Hz, als amplitudenmodulierter Rauschburst («Flattern») mit sinkender Frequenz.
-- **Kompressorheulen:** Verdränger mit z Flügeln pro Rotor und zwei Rotoren erzeugen etwa 2z Förderpulse pro Laderumdrehung: f ≈ (N_sc/60) · 2z (plus Harmonische). Bei N_sc = 12 000/min und 3 Flügeln: 200 · 6 = 1200 Hz. Klang: Sägezahn-artiger Ton, bandbegrenzt synthetisiert, Amplitude ∝ Druckverhältnis.
+- **Kompressorheulen:** Verdränger mit z Flügeln pro Rotor und zwei Rotoren erzeugen etwa 2z Förderpulse pro Laderumdrehung: f ≈ (N_sc/60) · 2z (plus Harmonische). Bei N_sc = 12 000/min und 3 Flügeln: 200 · 6 = 1200 Hz. Klang: Grundton mit Harmonischen, bandbegrenzt synthetisiert, Amplitude ∝ Druckverhältnis. (Umsetzung: Harmonische mit 1/n², weil die verdrillten Rotoren weich ausschieben; ein reiner Sägezahn klang im Spektrum zu scharf.)
 - **Turbo dämpft den Auspuff:** Die Turbine entzieht dem Abgas Energie und glättet die Pulse. Im Akustikmodell: Pulse hinter der Turbine mit Faktor < 1 und zusätzlichem Tiefpass.
 
 ### 6.7 Fehlzündungen und Pops

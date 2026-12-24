@@ -50,7 +50,7 @@ private:
     AudioInfo audio_;
     std::vector<EngineInfo> engines_;
     int gears_;
-    bool charged_;
+    std::string charging_; // "none", "turbo" or the kind of supercharger
 };
 
 } // namespace simcore

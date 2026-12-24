@@ -18,6 +18,7 @@ from tuning_lab.intake import (
 )
 from tuning_lab.knock import KnockDetector
 from tuning_lab.mvm import EngineModel, EngineOutputs, OperatingPoint
+from tuning_lab.supercharger import Supercharger, SuperchargerState
 from tuning_lab.table import Table2D
 
 DEFAULT_TIME_STEP_S = 1.0e-3
@@ -44,7 +45,9 @@ class SimulationState:
     manifold_temperature_k: float = AMBIENT_TEMPERATURE_K
     knock_index: float = 0.0
     charging: ChargingState | None = None
-    """None for naturally aspirated engines."""
+    """The turbocharger; None for other engines."""
+    supercharger: SuperchargerState | None = None
+    """The belt-driven charger; None for other engines."""
 
 
 class EngineSimulation:
@@ -67,11 +70,11 @@ class EngineSimulation:
             definition.overrun_cut,
             time_step_s,
         )
-        self._charger = (
-            Turbocharger(definition.charging, self._ecu.tune.boost.blow_off)
-            if definition.charging is not None
-            else None
-        )
+        self._charger: Turbocharger | Supercharger | None = None
+        if definition.charging is not None:
+            self._charger = Turbocharger(definition.charging, self._ecu.tune.boost.blow_off)
+        elif definition.supercharger is not None:
+            self._charger = Supercharger(definition.supercharger)
         self._knock = KnockDetector(definition.knock)
         self._time_step_s = time_step_s
         self._time_s = 0.0
@@ -94,6 +97,11 @@ class EngineSimulation:
     @property
     def definition(self) -> EngineDefinition:
         return self._definition
+
+    def set_belt_ratio(self, belt_ratio: float) -> None:
+        """Fits another supercharger pulley (more ratio = more boost)."""
+        if isinstance(self._charger, Supercharger):
+            self._charger.belt_ratio = belt_ratio
 
     def set_launch_switch(self, held: bool) -> None:
         """Launch button held (2-step, research.md §3.4)."""
@@ -124,7 +132,9 @@ class EngineSimulation:
             upstream_pressure,
         )
         if charger is not None:
-            charger.update_valves(command.wastegate_duty, self._manifold_pressure_pa, dt)
+            charger.update_valves(
+                command.wastegate_duty, self._manifold_pressure_pa, self._speed_rad_s, dt
+            )
         self._integrate_manifold(throttle, dt)
         turbine_rise = charger.turbine_pressure_rise_pa if charger is not None else 0.0
         outputs = self._model.evaluate(
@@ -136,6 +146,7 @@ class EngineSimulation:
                 ignition_deg=command.ignition_deg,
                 spark_cut=command.spark_cut,
                 turbine_pressure_rise_pa=turbine_rise,
+                charger_torque_nm=charger.drive_torque_nm if charger is not None else 0.0,
                 octane_ron=self._ecu.tune.knock.octane_ron,
                 knock_index=self._knock.index,
             )
@@ -165,6 +176,7 @@ class EngineSimulation:
         self._speed_rad_s = max(0.0, self._speed_rad_s + dt * acceleration)
         self._update_catalyst(outputs, dt)
         self._time_s += dt
+        charger = self._charger
         return SimulationState(
             time_s=self._time_s,
             speed_rad_s=self._speed_rad_s,
@@ -176,7 +188,8 @@ class EngineSimulation:
             catalyst_temperature_k=self._catalyst_temperature_k,
             manifold_temperature_k=self._manifold_temperature_k,
             knock_index=self._knock.index,
-            charging=self._charger.state() if self._charger is not None else None,
+            charging=charger.state() if isinstance(charger, Turbocharger) else None,
+            supercharger=charger.state() if isinstance(charger, Supercharger) else None,
         )
 
     def set_speed_rad_s(self, speed_rad_s: float) -> None:

@@ -120,6 +120,7 @@ std::map<std::string, std::string> encodedServerMessages() {
         {"overrunSettings", codec().encode({"", "", OverrunSettingsData{{}}})},
         {"launchSettings", codec().encode({"", "", LaunchSettingsData{{}}})},
         {"boostSettings", codec().encode({"", "", BoostSettingsData{{}}})},
+        {"superchargerSettings", codec().encode({"", "", SuperchargerSettingsData{2.2}})},
         {"knockSettings", codec().encode({"", "", KnockSettingsData{{}}})},
     };
 }

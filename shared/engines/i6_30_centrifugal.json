@@ -1,0 +1,213 @@
+{
+  "id": "i6_30_centrifugal",
+  "name": "3.0 l inline six, centrifugal supercharger",
+  "_assumption": "i6_30_turbo with a belt-driven charger instead of the turbo, for a fair comparison on the dyno (research.md §5.5).",
+  "cylinders": 6,
+  "layout": "inline",
+  "bankAngle_deg": 0,
+  "bore_m": 0.084,
+  "stroke_m": 0.09,
+  "conrodLength_m": 0.135,
+  "_assumption_conrodLength": "Rod/stroke ratio 1.5, typical for passenger car engines.",
+  "compressionRatio": 9.5,
+  "firingOrder": [
+    1,
+    5,
+    3,
+    6,
+    2,
+    4
+  ],
+  "firingAngles_deg": [
+    0,
+    480,
+    240,
+    600,
+    120,
+    360
+  ],
+  "valveTiming_deg": {
+    "_reference": "Crank angle after the cylinder's own firing TDC, 0..720 deg.",
+    "_assumption": "Typical fixed cam timing without VANOS.",
+    "evo": 130,
+    "evc": 370,
+    "ivo": 350,
+    "ivc": 590
+  },
+  "idle_rpm": 750,
+  "revLimit_rpm": 7000,
+  "revLimitHysteresis_rpm": 100,
+  "overrunFuelCut": {
+    "_assumption": "Typical deceleration fuel cut: throttle closed and speed above enter_rpm cuts fuel; fuel returns below exit_rpm (above idle, so the engine does not stall) or when the throttle opens (research.md §3.3).",
+    "enter_rpm": 1500,
+    "exit_rpm": 1100,
+    "closedThrottle": 0.02
+  },
+  "afterburn": {
+    "_assumption": "research.md §2.10a: share of fuel still burning at EVO grows above 25 deg retard vs MBT (idle torque reserve is 20 deg and must not count), up to 60 % at 37 deg; half of it burns in the exhaust; catalyst follows the exhaust temperature with 10 s. Tuned assumptions [prüfen]. The catalyst starts warm (engine already driven), but below the light-off for pops.",
+    "lateCombustionStart_deg": 25.0,
+    "lateCombustionSpan_deg": 20.0,
+    "lateCombustionMax": 0.6,
+    "afterburnEfficiency": 0.5,
+    "catalystTimeConstant_s": 10.0,
+    "catalystInitial_C": 430.0
+  },
+  "drivetrain": {
+    "_assumption": "Rear-wheel-drive saloon around the engine, research.md §8: 6-speed gearbox and final drive from §8.1, efficiency incl. differential, road load c_w*A and c_r from §8.2. The car stands on a road-load roller dyno that simulates its mass and road load (§8.4). Clutch capacity about 1.8x peak engine torque. Shift and clutch times are those of a quick driver with a sequential gearbox [prüfen].",
+    "gearRatios": [
+      4.11,
+      2.32,
+      1.54,
+      1.18,
+      1.0,
+      0.85
+    ],
+    "finalDriveRatio": 3.15,
+    "efficiency": 0.9,
+    "wheelRadius_m": 0.32,
+    "vehicleMass_kg": 1550.0,
+    "wheelInertia_kg_m2": 5.0,
+    "dragArea_m2": 0.65,
+    "rollingResistance": 0.012,
+    "clutchMaxTorque_Nm": 850.0,
+    "clutchReleaseTime_s": 0.4,
+    "shiftTime_s": 0.15,
+    "shiftEngageTime_s": 0.15,
+    "launchMaxSpeed_kmh": 5.0,
+    "stallSpeed_rpm": 350.0,
+    "brakeMaxDeceleration_m_s2": 9.0,
+    "brakeHoldFactor": 2.5,
+    "_assumption_brake": "Full brake decelerates the moving car with about 0.9 g (tyre grip). Standing, the brake holds the driven wheels directly, so its torque (not the grip) counts: about 2.5x the grip-limited force [prüfen]."
+  },
+  "inertia_kg_m2": 0.2,
+  "_assumption_inertia": "Crank train plus dual-mass flywheel, research.md §2.11 gives 0.15-0.25 kg m^2.",
+  "intake": {
+    "_assumption": "Manifold volume incl. plenum and runners; throttle body size typical for 3.0 l.",
+    "manifoldVolume_m3": 0.0035,
+    "throttleDiameter_m": 0.07,
+    "throttleClosedAngle_deg": 7.0,
+    "throttleDischargeCoefficient": 0.8,
+    "throttleLeakArea_m2": 1.8e-05
+  },
+  "combustion": {
+    "_assumption": "research.md §2.6/§2.7/§2.10. indicatedEfficiencyBase at MBT and lambda 1; lambda factor is a parabola with its maximum at lambdaOptimum.",
+    "indicatedEfficiencyBase": 0.4,
+    "lambdaOptimum": 0.88,
+    "lambdaCurvature": 2.5,
+    "ignitionCurvature_per_deg2": 0.0005,
+    "coolingFraction": 0.28
+  },
+  "friction": {
+    "_assumption": "Form of the Heywood correlation (research.md §2.8), fmep = c0 + c1*(N/1000) + c2*(N/1000)^2, but with lower coefficients for a modern low-friction engine. Calibrated so that bmep and peak power land in research.md §10. [prüfen]",
+    "fmep_c0_kPa": 55.0,
+    "fmep_c1_kPa_per_krpm": 8.0,
+    "fmep_c2_kPa_per_krpm2": 1.2
+  },
+  "knock": {
+    "_assumption": "Like i6_30_na, but lower compression, charge motion and direct injection cool the end gas, so the limit starts higher (research.md §4.3) [prüfen].",
+    "limit_rpm": [
+      800,
+      1500,
+      2500,
+      3500,
+      4500,
+      5500,
+      6500,
+      7500
+    ],
+    "limitOffset_deg": [
+      2.0,
+      0.0,
+      0.0,
+      1.0,
+      2.0,
+      2.5,
+      3.0,
+      3.0
+    ],
+    "pressureSlope_deg_per_kPa": 0.15,
+    "temperatureSlope_deg_per_K": 0.15,
+    "octaneSlope_deg_per_RON": 1.0,
+    "lambdaSlope_deg": 15.0,
+    "referenceOctane_RON": 95.0,
+    "referenceLambda": 0.88,
+    "scale_deg": 3.0,
+    "torqueLossPerIndex": 0.06
+  },
+  "accessoryTorque_Nm": 6.0,
+  "_assumption_accessoryTorque": "Alternator, water pump, oil pump drive (T_aux in research.md §2.9), taken as constant.",
+  "exhaust": {
+    "_assumption": "Backpressure grows with the square of the exhaust mass flow: p_exh = p_amb + k * mdot^2, about +15 kPa at 0.2 kg/s.",
+    "backpressureCoefficient_Pa_s2_per_kg2": 300000.0,
+    "manifold": "3-into-1 x2",
+    "primaryLength_m": [
+      0.6,
+      0.55,
+      0.5,
+      0.6,
+      0.55,
+      0.5
+    ],
+    "primaryDiameter_m": 0.04,
+    "collectorGroups": [
+      [
+        1,
+        2,
+        3
+      ],
+      [
+        4,
+        5,
+        6
+      ]
+    ],
+    "_assumption_pipes": "Pipe after each collector and the common pipe after the Y-piece (incl. muffler and tailpipe), typical lengths; used by the sound model (research.md §6.3).",
+    "collectorLength_m": 0.8,
+    "collectorDiameter_m": 0.05,
+    "mergeGroups": true,
+    "tailpipeLength_m": 1.8,
+    "tailpipeDiameter_m": 0.065
+  },
+  "tables": {
+    "ve": "tables/i6_30_centrifugal/ve.json",
+    "lambdaTarget": "tables/i6_30_centrifugal/lambdaTarget.json",
+    "ignition": "tables/i6_30_centrifugal/ignition.json",
+    "ignitionMbt": "tables/i6_30_centrifugal/ignitionMbt.json",
+    "iatIgnitionCorrection": "tables/i6_30_centrifugal/iatIgnitionCorrection.json"
+  },
+  "charging": {
+    "_assumption": "Aftermarket-style centrifugal charger with step-up gear (research.md §5.5), wheel model like the turbo compressor (ADR 0016, 0017) [prüfen].",
+    "type": "centrifugal",
+    "drive": {
+      "beltRatio": 2.2,
+      "internalGearRatio": 3.6,
+      "efficiency": 0.94,
+      "dragTorque_Nm": 1.5
+    },
+    "compressor": {
+      "wheelDiameter_m": 0.095,
+      "peakFlowCoefficient": 0.09,
+      "chokeFlowCoefficient": 0.36,
+      "headCoefficient": 0.58,
+      "shutoffHeadCoefficient": 0.38,
+      "workCoefficient": 0.8,
+      "workSlope": 0.35
+    },
+    "airPath": {
+      "volume_m3": 0.007,
+      "ductArea_m2": 0.0028,
+      "ductLength_m": 1.2,
+      "intercoolerEffectiveness": 0.7,
+      "intercoolerLoss_Pa_s2_per_kg2": 80000.0,
+      "temperatureLag_s": 0.4
+    },
+    "bypass": {
+      "area_m2": 0.0012,
+      "dischargeCoefficient": 0.7,
+      "openingDifference_kPa": 12.0,
+      "span_kPa": 15.0,
+      "lag_s": 0.01
+    }
+  },
+  "_generated": "lab/scripts/generate_presets.py (edit there)"
+}

@@ -21,11 +21,14 @@ float level(double value, double full) {
 /// research.md §6.6: whistle grows with pressure and flow, blow-off and surge with their flows.
 ChargerTarget chargerTargetFor(const AcousticParams& params) {
     ChargerTarget target;
-    if (!params.turbo) {
+    target.whineFrequency_Hz = params.blowerPulse_Hz;
+    target.whineLevel = level(params.blowerPressureRatio - 1.0, kFullWhinePressureRise);
+    // The same wheel whistles in a turbo and in a centrifugal supercharger.
+    if (params.compressorSpeed_rad_s <= 0.0) {
         return target;
     }
     target.whistleFrequency_Hz =
-        kWhistleTonesPerRevolution * params.turboSpeed_rad_s / (2.0 * std::numbers::pi);
+        kWhistleTonesPerRevolution * params.compressorSpeed_rad_s / (2.0 * std::numbers::pi);
     target.whistleLevel =
         std::sqrt(level(params.compressorPressureRatio - 1.0, kFullWhistlePressureRise) *
                   level(params.compressorFlow_kg_s, kFullWhistleFlow_kg_s));
@@ -51,12 +54,15 @@ SoundTarget soundTargetFor(const AcousticParams& params) noexcept {
         return target;
     }
     const double retard = std::max(0.0, params.ignitionRetard_deg);
+    const bool charged = params.turbo || params.supercharged;
+    const double amplitude = params.turbo          ? kTurbineAmplitude
+                             : params.supercharged ? kSuperchargedAmplitude
+                                                   : 1.0;
     const double charge =
-        params.turbo ? kTurbineAmplitude * std::clamp(params.chargeRatio, 0.0, kMaxChargeRatio)
-                     : std::clamp(params.chargeRatio, 0.0, 1.0);
+        amplitude * std::clamp(params.chargeRatio, 0.0, charged ? kMaxChargeRatio : 1.0);
     // research.md §2.7/§6.2: later combustion -> more pressure left at EVO, slower burn.
     target.load = static_cast<float>(charge * (1.0 + kRetardAmplitudeGain_per_deg * retard));
-    const double dullingRetard = params.turbo ? kTurboRetardShare * retard : retard;
+    const double dullingRetard = charged ? kTurboRetardShare * retard : retard;
     target.brightness = static_cast<float>(std::exp(-dullingRetard / kRetardDullness_deg)) * tone;
     const double leanness = std::max(0.0, params.lambda - kLeanRoughnessThreshold);
     target.cycleVariation = std::min(PulseSource::kDefaultAmplitudeVariation +

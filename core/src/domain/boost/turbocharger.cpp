@@ -75,7 +75,8 @@ ChargingState Turbocharger::state() const noexcept {
 }
 
 void Turbocharger::updateValves(double wastegateDuty, BlowOffType blowOff,
-                                double manifoldPressure_Pa, double dt) noexcept {
+                                double manifoldPressure_Pa, double /*engineSpeed_rad_s*/,
+                                double dt) noexcept {
     const ChargingParameters& p = parameters_;
     // The solenoid bleeds boost off the actuator: more duty = less pressure on the diaphragm =
     // wastegate opens later = more boost. Duty 0 gives spring pressure only.

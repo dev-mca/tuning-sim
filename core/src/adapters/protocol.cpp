@@ -41,6 +41,24 @@ json optionalNumber(const std::optional<double>& value, Convert convert) {
     return value.has_value() ? number(convert(*value)) : json(nullptr);
 }
 
+const char* chargingName(const EngineDefinition& definition) {
+    if (definition.charging) {
+        return "turbo";
+    }
+    if (!definition.supercharger) {
+        return "none";
+    }
+    switch (definition.supercharger->type) {
+    case SuperchargerType::Screw:
+        return "screw";
+    case SuperchargerType::Centrifugal:
+        return "centrifugal";
+    case SuperchargerType::Roots:
+        break;
+    }
+    return "roots";
+}
+
 const char* blowOffName(BlowOffType type) {
     switch (type) {
     case BlowOffType::Recirculating:
@@ -172,6 +190,12 @@ Command decodeCommand(const std::string& type, const json& payload,
         return SetKnockSettings{
             {payload.at("controlEnabled").get<bool>(), payload.at("octane_RON").get<double>()}};
     }
+    if (type == "getSuperchargerSettings") {
+        return GetSuperchargerSettings{};
+    }
+    if (type == "setSuperchargerSettings") {
+        return SetSuperchargerSettings{payload.at("beltRatio").get<double>()};
+    }
     if (type == "loadEngine") {
         return LoadEngine{payload.at("id").get<std::string>()};
     }
@@ -235,8 +259,8 @@ ProtocolCodec::ProtocolCodec(const LoadedEngine& engine, AudioInfo audio,
       idleSpeed_rad_s_(engine.definition.idleSpeed_rad_s),
       revLimit_rad_s_(engine.definition.revLimit_rad_s), tables_(engine.tables),
       audio_(std::move(audio)), engines_(std::move(engines)),
-      gears_(engine.definition.drivetrain.gearCount()),
-      charged_(engine.definition.charging.has_value()) {}
+      gears_(engine.definition.drivetrain.gearCount()), charging_(chargingName(engine.definition)) {
+}
 
 const TableDescriptor* ProtocolCodec::descriptor(const std::string& tableId) const {
     const auto found = std::find_if(tables_.begin(), tables_.end(),
@@ -289,50 +313,54 @@ std::string ProtocolCodec::encodeHello() const {
                        {"idle_rpm", units::radSToRpm(idleSpeed_rad_s_)},
                        {"revLimit_rpm", units::radSToRpm(revLimit_rad_s_)},
                        {"gears", gears_},
-                       {"charging", charged_ ? "turbo" : "none"}}},
+                       {"charging", charging_}}},
                      {"engines", engines},
                      {"tables", tables},
                      {"audio", {{"available", audio_.available}, {"device", audio_.device}}}});
 }
 
 std::string ProtocolCodec::encodeState(const StateSnapshot& state) const {
-    return envelope("state", "",
-                    {{"t_s", state.time_s},
-                     {"rpm", units::radSToRpm(state.speed_rad_s)},
-                     {"pedal", state.pedal},
-                     {"map_kPa", units::paToKpa(state.manifoldPressure_Pa)},
-                     {"lambda", number(state.lambdaActual)},
-                     {"lambdaTarget", state.lambdaTarget},
-                     {"ignition_deg", state.ignition_deg},
-                     {"torque_Nm", state.brakeTorque_Nm},
-                     {"power_kW", units::wToKw(state.power_W)},
-                     {"airflow_kg_s", state.airMassFlow_kg_s},
-                     {"fuelflow_kg_s", state.fuelMassFlow_kg_s},
-                     {"egt_C", units::kelvinToCelsius(state.exhaustTemperature_K)},
-                     {"dynoMode", dynoModeName(state.dynoMode)},
-                     {"sweepProgress", state.sweepProgress},
-                     {"cutActive", state.fuelCut},
-                     {"overrunFueling", state.overrunFueling},
-                     {"catalyst_C", units::kelvinToCelsius(state.catalystTemperature_K)},
-                     {"launchSwitch", state.launchSwitch},
-                     {"launchActive", state.launchActive},
-                     {"sparkCut", state.sparkCut},
-                     {"iat_C", units::kelvinToCelsius(state.intakeTemperature_K)},
-                     {"boost_kPa", optionalNumber(state.boostPressure_Pa, units::paToKpa)},
-                     {"turboSpeed_rpm", optionalNumber(state.turboSpeed_rad_s, units::radSToRpm)},
-                     {"wastegateDuty_pct", optionalNumber(state.wastegateDuty, fractionToPercent)},
-                     {"boostTarget_kPa", optionalNumber(state.boostTarget_Pa, units::paToKpa)},
-                     {"blowOff", state.blowOffActive},
-                     {"surge", state.compressorSurge},
-                     {"knockIndex", state.knockIndex},
-                     {"knockRetard_deg", state.knockRetard_deg},
-                     {"gear", state.gear.has_value() ? json(*state.gear) : json(nullptr)},
-                     {"clutch", optionalNumber(state.clutchEngagement, unchanged)},
-                     {"vehicleSpeed_kmh", optionalNumber(state.vehicleSpeed_m_s, units::msToKmh)},
-                     {"wheelTorque_Nm", optionalNumber(state.wheelTorque_Nm, unchanged)},
-                     {"clutchLocked", state.clutchLocked},
-                     {"shifting", state.shifting},
-                     {"brake", state.brake}});
+    return envelope(
+        "state", "",
+        {{"t_s", state.time_s},
+         {"rpm", units::radSToRpm(state.speed_rad_s)},
+         {"pedal", state.pedal},
+         {"map_kPa", units::paToKpa(state.manifoldPressure_Pa)},
+         {"lambda", number(state.lambdaActual)},
+         {"lambdaTarget", state.lambdaTarget},
+         {"ignition_deg", state.ignition_deg},
+         {"torque_Nm", state.brakeTorque_Nm},
+         {"power_kW", units::wToKw(state.power_W)},
+         {"airflow_kg_s", state.airMassFlow_kg_s},
+         {"fuelflow_kg_s", state.fuelMassFlow_kg_s},
+         {"egt_C", units::kelvinToCelsius(state.exhaustTemperature_K)},
+         {"dynoMode", dynoModeName(state.dynoMode)},
+         {"sweepProgress", state.sweepProgress},
+         {"cutActive", state.fuelCut},
+         {"overrunFueling", state.overrunFueling},
+         {"catalyst_C", units::kelvinToCelsius(state.catalystTemperature_K)},
+         {"launchSwitch", state.launchSwitch},
+         {"launchActive", state.launchActive},
+         {"sparkCut", state.sparkCut},
+         {"iat_C", units::kelvinToCelsius(state.intakeTemperature_K)},
+         {"boost_kPa", optionalNumber(state.boostPressure_Pa, units::paToKpa)},
+         {"turboSpeed_rpm", optionalNumber(state.turboSpeed_rad_s, units::radSToRpm)},
+         {"wastegateDuty_pct", optionalNumber(state.wastegateDuty, fractionToPercent)},
+         {"boostTarget_kPa", optionalNumber(state.boostTarget_Pa, units::paToKpa)},
+         {"superchargerSpeed_rpm", optionalNumber(state.superchargerSpeed_rad_s, units::radSToRpm)},
+         {"superchargerPower_kW", optionalNumber(state.superchargerPower_W, units::wToKw)},
+         {"bypass_pct", optionalNumber(state.bypassOpening, fractionToPercent)},
+         {"blowOff", state.blowOffActive},
+         {"surge", state.compressorSurge},
+         {"knockIndex", state.knockIndex},
+         {"knockRetard_deg", state.knockRetard_deg},
+         {"gear", state.gear.has_value() ? json(*state.gear) : json(nullptr)},
+         {"clutch", optionalNumber(state.clutchEngagement, unchanged)},
+         {"vehicleSpeed_kmh", optionalNumber(state.vehicleSpeed_m_s, units::msToKmh)},
+         {"wheelTorque_Nm", optionalNumber(state.wheelTorque_Nm, unchanged)},
+         {"clutchLocked", state.clutchLocked},
+         {"shifting", state.shifting},
+         {"brake", state.brake}});
 }
 
 std::string ProtocolCodec::encodeError(const std::string& requestId,
@@ -379,6 +407,10 @@ std::string ProtocolCodec::encode(const OutgoingMessage& message) const {
                 return envelope("knockSettings", message.requestId,
                                 {{"controlEnabled", data.settings.controlEnabled},
                                  {"octane_RON", data.settings.octane_RON}});
+            },
+            [&](const SuperchargerSettingsData& data) {
+                return envelope("superchargerSettings", message.requestId,
+                                {{"beltRatio", data.beltRatio}});
             },
             [&](const EngineChanged&) { return encodeHello(); },
             [&](const RollerResult& result) {

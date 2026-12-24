@@ -14,6 +14,7 @@ namespace simcore {
 
 namespace {
 
+constexpr const char* kNoSupercharger = "this engine has no supercharger";
 /// A roller run ends at least this far below the rev limiter.
 constexpr double kRollerLimiterMargin_rpm = 100.0;
 
@@ -132,6 +133,26 @@ void SimulationService::handle(const IncomingCommand& incoming) {
                        car_.engine().ecu().tune().knock = command.settings;
                        reply(incoming, Ack{});
                        publisher_.send({"", "", KnockSettingsData{command.settings}});
+                   },
+                   [&](const GetSuperchargerSettings&) {
+                       if (const Supercharger* supercharger = car_.engine().supercharger()) {
+                           reply(incoming, SuperchargerSettingsData{supercharger->beltRatio()});
+                       } else {
+                           reply(incoming, ErrorReply{kNoSupercharger});
+                       }
+                   },
+                   [&](const SetSuperchargerSettings& command) {
+                       Supercharger* supercharger = car_.engine().supercharger();
+                       const std::string error = supercharger == nullptr
+                                                     ? kNoSupercharger
+                                                     : validateBeltRatio(command.beltRatio);
+                       if (!error.empty()) {
+                           reply(incoming, ErrorReply{error});
+                           return;
+                       }
+                       supercharger->setBeltRatio(command.beltRatio);
+                       reply(incoming, Ack{});
+                       publisher_.send({"", "", SuperchargerSettingsData{command.beltRatio}});
                    },
                    [&](const LoadEngine& command) {
                        if (engineSwitch_ == nullptr) {
@@ -339,6 +360,13 @@ void SimulationService::publish(const SimulationState& state, const DrivetrainSt
         snapshot.wastegateDuty = state.command.wastegateDuty;
         snapshot.blowOffActive = charging.blowOffFlow_kg_s > kAudibleBlowOff_kg_s;
         snapshot.compressorSurge = charging.surging;
+    }
+    if (state.supercharger) {
+        const SuperchargerState& supercharger = *state.supercharger;
+        snapshot.boostPressure_Pa = supercharger.boostPressure_Pa - constants::kAmbientPressure_Pa;
+        snapshot.superchargerSpeed_rad_s = supercharger.speed_rad_s;
+        snapshot.superchargerPower_W = supercharger.driveTorque_Nm * state.speed_rad_s;
+        snapshot.bypassOpening = supercharger.bypassOpening;
     }
     snapshot.gear = drivetrain.gear;
     snapshot.clutchEngagement = drivetrain.clutchEngagement;
