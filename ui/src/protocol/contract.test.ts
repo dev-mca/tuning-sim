@@ -8,12 +8,14 @@ import { describe, expect, it } from 'vitest';
 
 import type {
   AudioSettings,
+  BoostSettings,
   CellValue,
   ClientMessage,
   ClientMessageType,
   DynoResultPayload,
   EngineState,
   HelloPayload,
+  KnockSettings,
   LaunchSettings,
   OverrunSettings,
   ServerMessage,
@@ -100,7 +102,10 @@ const hello: Required<HelloPayload> = {
     displacement_l: 2.993,
     idle_rpm: 750,
     revLimit_rpm: 7000,
+    gears: 6,
+    charging: 'none',
   },
+  engines: [{ id: 'i6_30_na', name: 'inline six' }],
   tables: [{ id: 've', name: 'Volumetric Efficiency', unit: '%', editable: true }],
   audio: { available: true, device: 'Speakers' },
 };
@@ -126,10 +131,14 @@ const state: Required<EngineState> = {
   launchSwitch: false,
   launchActive: false,
   sparkCut: false,
-  iat_C: null,
+  iat_C: 25,
   boost_kPa: null,
   turboSpeed_rpm: null,
   wastegateDuty_pct: null,
+  boostTarget_kPa: null,
+  blowOff: false,
+  surge: false,
+  knockIndex: 0,
   knockRetard_deg: 0,
   gear: 0,
   clutch: 1,
@@ -169,6 +178,15 @@ const dynoResult: DynoResultPayload = {
 };
 
 const overrun: OverrunSettings = { fuelCut: true, retard_deg: 0, enrichment_pct: 0 };
+const boost: BoostSettings = {
+  closedLoop: true,
+  kp_pct_per_kPa: 0.4,
+  ki_pct_per_kPa_s: 0.8,
+  kd_pct_s_per_kPa: 0.02,
+  overboostCut_kPaAbs: 260,
+  blowOff: 'atmospheric',
+};
+const knock: KnockSettings = { controlEnabled: true, octane_RON: 95 };
 const launch: LaunchSettings = {
   enabled: false,
   launch_rpm: 4000,
@@ -188,6 +206,8 @@ const SERVER_SAMPLES: Sample<ServerMessage> = {
   dynoResult: { v: 1, type: 'dynoResult', payload: dynoResult },
   overrunSettings: { v: 1, type: 'overrunSettings', payload: overrun },
   launchSettings: { v: 1, type: 'launchSettings', payload: launch },
+  boostSettings: { v: 1, type: 'boostSettings', payload: boost },
+  knockSettings: { v: 1, type: 'knockSettings', payload: knock },
 };
 
 const sweep: Required<StartSweepPayload> = {
@@ -231,6 +251,11 @@ const CLIENT_SAMPLES: Sample<ClientMessage> = {
   setClutch: { v: 1, type: 'setClutch', id: '13', payload: { pressed: true } },
   setBrake: { v: 1, type: 'setBrake', id: '15', payload: { value: 1 } },
   startRollerRun: { v: 1, type: 'startRollerRun', id: '14', payload: rollerRun },
+  getBoostSettings: { v: 1, type: 'getBoostSettings', id: '16', payload: {} },
+  setBoostSettings: { v: 1, type: 'setBoostSettings', id: '17', payload: boost },
+  getKnockSettings: { v: 1, type: 'getKnockSettings', id: '18', payload: {} },
+  setKnockSettings: { v: 1, type: 'setKnockSettings', id: '19', payload: knock },
+  loadEngine: { v: 1, type: 'loadEngine', id: '20', payload: { id: 'i6_30_turbo' } },
 };
 
 function checkAgainstExamples(examples: Map<string, Json>, samples: Record<string, unknown>): void {

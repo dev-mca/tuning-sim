@@ -229,6 +229,10 @@ export class FakeEngine {
       boost_kPa: null,
       turboSpeed_rpm: null,
       wastegateDuty_pct: null,
+      boostTarget_kPa: null,
+      blowOff: false,
+      surge: false,
+      knockIndex: 0,
       knockRetard_deg: 0,
       ...this.drivetrainState(torque_Nm),
     };

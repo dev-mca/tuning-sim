@@ -25,6 +25,8 @@ export function DynoPanel() {
   const [sweepRequest, setSweepRequest] = useState(DEFAULT_SWEEP);
   const [rollerGear, setRollerGear] = useState(DEFAULT_ROLLER_GEAR);
   const revLimit = hello?.engine.revLimit_rpm ?? DEFAULT_SWEEP.rpmTo;
+  // Engines with a lower limiter get a shorter sweep instead of an invalid range.
+  const request = { ...sweepRequest, rpmTo: Math.min(sweepRequest.rpmTo, revLimit) };
 
   const visible = useMemo(() => runs.filter((run) => run.visible), [runs]);
   const series: ChartSeries[] = visible.map((run) => ({
@@ -54,12 +56,12 @@ export function DynoPanel() {
       subtitle="Engine dyno sweep or roller run in a gear (power at the wheels)"
       actions={
         <SweepControls
-          request={sweepRequest}
+          request={request}
           revLimit={revLimit}
           active={sweep.active}
           onChange={setSweepRequest}
           onStart={() => {
-            store.startSweep({ ...sweepRequest, pedal: 1 });
+            store.startSweep({ ...request, pedal: 1 });
           }}
           onStop={() => {
             store.stopSweep();
@@ -306,9 +308,9 @@ function RunTable({ runs, hoverRpm }: { runs: readonly DynoRun[]; hoverRpm: numb
                 </label>
                 <span
                   className="mt-0.5 block max-w-[16rem] truncate text-[0.7rem] text-muted"
-                  title={run.note}
+                  title={`${run.engine} · ${run.note}`}
                 >
-                  {run.note}
+                  {run.engine} · {run.note}
                 </span>
               </td>
               <td className="text-right text-ink">

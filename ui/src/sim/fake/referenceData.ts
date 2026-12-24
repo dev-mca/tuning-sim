@@ -90,6 +90,8 @@ export const REFERENCE_ENGINE: EngineInfo = {
   displacement_l: Math.round(displacement_l() * 1000) / 1000,
   idle_rpm: engineDefinition.idle_rpm,
   revLimit_rpm: engineDefinition.revLimit_rpm,
+  gears: engineDefinition.drivetrain.gearRatios.length,
+  charging: 'none',
 };
 
 export const REVLIMIT_HYSTERESIS_RPM = engineDefinition.revLimitHysteresis_rpm;

@@ -372,3 +372,13 @@ TEST_CASE("without an engine switch loadEngine is an error") {
     service.step();
     CHECK(bus.count<ErrorReply>() == 1);
 }
+
+TEST_CASE("a roller run beyond the limiter of a lower revving engine still ends") {
+    FakeBus bus;
+    SimulationService service(test::loadEngine("i4_20_turbo"), bus, bus);
+    bus.push(StartRollerRun{{3, 5500.0, 6800.0}}); // the limiter sits at 6800 1/min
+    for (int i = 0; i < 20000 && bus.count<RollerResult>() == 0; ++i) {
+        service.step();
+    }
+    CHECK(bus.count<RollerResult>() == 1);
+}

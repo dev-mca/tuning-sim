@@ -2,6 +2,7 @@
 
 #include "app/engine_acoustics.hpp"
 #include "domain/common/constants.hpp"
+#include "domain/common/units.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -12,6 +13,9 @@
 namespace simcore {
 
 namespace {
+
+/// A roller run ends at least this far below the rev limiter.
+constexpr double kRollerLimiterMargin_rpm = 100.0;
 
 /// Less than this through the blow-off valve is a closed valve.
 constexpr double kAudibleBlowOff_kg_s = 1.0e-3;
@@ -244,7 +248,12 @@ void SimulationService::startRollerRun(const IncomingCommand& incoming,
         return;
     }
     try {
-        roller_.emplace(command.parameters, car_);
+        // Above its rev limiter the engine never arrives, and the run would not end.
+        RollerParameters parameters = command.parameters;
+        parameters.speedTo_rpm = std::min(
+            parameters.speedTo_rpm,
+            units::radSToRpm(car_.engine().definition().revLimit_rad_s) - kRollerLimiterMargin_rpm);
+        roller_.emplace(parameters, car_);
         stepsSinceProgress_ = 0;
         reply(incoming, Ack{});
     } catch (const std::invalid_argument& error) {

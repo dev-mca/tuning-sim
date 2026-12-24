@@ -11,6 +11,8 @@ const KNOWN_TYPES: ReadonlySet<string> = new Set<ServerMessage['type']>([
   'dynoResult',
   'overrunSettings',
   'launchSettings',
+  'boostSettings',
+  'knockSettings',
 ]);
 
 export type ParseResult =
@@ -87,6 +89,18 @@ const REQUIRED_FIELDS: Readonly<
     ['enabled', 'boolean'],
     ['launch_rpm', 'number'],
     ['retard_deg', 'number'],
+  ],
+  boostSettings: [
+    ['closedLoop', 'boolean'],
+    ['kp_pct_per_kPa', 'number'],
+    ['ki_pct_per_kPa_s', 'number'],
+    ['kd_pct_s_per_kPa', 'number'],
+    ['overboostCut_kPaAbs', 'number'],
+    ['blowOff', 'string'],
+  ],
+  knockSettings: [
+    ['controlEnabled', 'boolean'],
+    ['octane_RON', 'number'],
   ],
   dynoResult: [
     ['rpm', 'array'],

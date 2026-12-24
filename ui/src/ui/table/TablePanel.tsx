@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { axesLabel } from '../../domain/operatingPoint.ts';
 import type { TableId } from '../../protocol/messages.ts';
 import { useSnapshot } from '../../state/StoreContext.ts';
 import { Panel } from '../layout/Panel.tsx';
@@ -17,7 +18,9 @@ export function TablePanel() {
   return (
     <Panel
       title="ECU tables"
-      subtitle={active === undefined ? 'loading…' : `${active.name} · ${active.unit} · rpm × MAP`}
+      subtitle={
+        active === undefined ? 'loading…' : `${active.name} · ${active.unit} · ${axesLabel(active)}`
+      }
       actions={
         <div role="tablist" aria-label="Tables" className="flex flex-wrap gap-1">
           {infos.map((info) => (

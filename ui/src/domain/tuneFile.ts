@@ -1,5 +1,7 @@
 import type {
+  BoostSettings,
   CellValue,
+  KnockSettings,
   LaunchSettings,
   OverrunSettings,
   TableData,
@@ -31,7 +33,14 @@ export interface TuneFile {
   overrun?: OverrunSettings;
   /** Launch control (2-step) settings; optional, since iteration 7c. */
   launch?: LaunchSettings;
+  /** Boost controller and blow-off valve; optional, since iteration 8. */
+  boost?: BoostSettings;
+  /** Fuel and knock control; optional, since iteration 8. */
+  knock?: KnockSettings;
 }
+
+/** ECU settings besides the tables; all optional, see TuneFile. */
+export type TuneSettings = Pick<TuneFile, 'overrun' | 'launch' | 'boost' | 'knock'>;
 
 /** A tune file that cannot be used; the message is shown to the user. */
 export class TuneFileError extends Error {
@@ -43,8 +52,7 @@ export function createTuneFile(
   engineId: string,
   tables: Iterable<TableData>,
   savedAt: Date,
-  overrun?: OverrunSettings,
-  launch?: LaunchSettings,
+  settings: TuneSettings = {},
 ): TuneFile {
   const entries = [...tables]
     .filter((table) => table.editable)
@@ -63,8 +71,7 @@ export function createTuneFile(
     engine: engineId,
     savedAt: savedAt.toISOString(),
     tables: Object.fromEntries(entries),
-    ...(overrun === undefined ? {} : { overrun: { ...overrun } }),
-    ...(launch === undefined ? {} : { launch: { ...launch } }),
+    ...structuredClone(settings),
   };
 }
 
@@ -111,6 +118,12 @@ export function parseTuneFile(text: string): TuneFile {
     // Tune files of iteration 7c have no flat shift: it was not there yet, so it is off.
     const launch: LaunchSettings = { flatShift: false, ...data.launch };
     data.launch = launch;
+  }
+  if (data.boost !== undefined && !isBoostSettings(data.boost)) {
+    throw new TuneFileError('boost settings are malformed');
+  }
+  if (data.knock !== undefined && !isKnockSettings(data.knock)) {
+    throw new TuneFileError('knock settings are malformed');
   }
   return data as unknown as TuneFile;
 }
@@ -204,6 +217,28 @@ function isOverrunSettings(value: unknown): value is OverrunSettings {
     Number.isFinite(value.retard_deg) &&
     typeof value.enrichment_pct === 'number' &&
     Number.isFinite(value.enrichment_pct)
+  );
+}
+
+const BLOW_OFF_TYPES: readonly unknown[] = ['atmospheric', 'recirculating', 'none'];
+
+function isBoostSettings(value: unknown): value is BoostSettings {
+  return (
+    isRecord(value) &&
+    typeof value.closedLoop === 'boolean' &&
+    Number.isFinite(value.kp_pct_per_kPa) &&
+    Number.isFinite(value.ki_pct_per_kPa_s) &&
+    Number.isFinite(value.kd_pct_s_per_kPa) &&
+    Number.isFinite(value.overboostCut_kPaAbs) &&
+    BLOW_OFF_TYPES.includes(value.blowOff)
+  );
+}
+
+function isKnockSettings(value: unknown): value is KnockSettings {
+  return (
+    isRecord(value) &&
+    typeof value.controlEnabled === 'boolean' &&
+    Number.isFinite(value.octane_RON)
   );
 }
 

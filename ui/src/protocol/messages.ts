@@ -44,6 +44,16 @@ export interface EngineInfo {
   displacement_l: number;
   idle_rpm: number;
   revLimit_rpm: number;
+  /** Number of forward gears (since iteration 8). */
+  gears?: number;
+  /** How the engine is charged (since iteration 8); newer simcores may add more kinds. */
+  charging?: string;
+}
+
+/** Entry of the engine selection. */
+export interface EngineChoice {
+  id: string;
+  name: string;
 }
 
 /** Whether simcore plays sound, and on which device (or why not). */
@@ -57,6 +67,8 @@ export interface HelloPayload {
   simcore: string;
   stateRate_Hz: number;
   engine: EngineInfo;
+  /** Engines for loadEngine (since iteration 8). */
+  engines?: EngineChoice[];
   tables: TableInfo[];
   /** Since iteration 7; older simcore versions do not send it. */
   audio?: AudioInfo;
@@ -83,7 +95,7 @@ export interface EngineState {
   dynoMode: DynoMode;
   sweepProgress: number;
   cutActive: boolean;
-  /** Intake air temperature; null while simcore models the intake at ambient (until iteration 8). */
+  /** Intake air temperature in the manifold, behind the intercooler. */
   iat_C?: number | null;
   /** Catalyst temperature (since iteration 7b). */
   catalyst_C?: number;
@@ -102,6 +114,14 @@ export interface EngineState {
   turboSpeed_rpm?: number | null;
   /** Wastegate duty cycle (iteration 8). */
   wastegateDuty_pct?: number | null;
+  /** Boost the ECU aims for, relative to ambient like boost_kPa (iteration 8). */
+  boostTarget_kPa?: number | null;
+  /** The blow-off valve lets air out (iteration 8). */
+  blowOff?: boolean;
+  /** Air flows backwards through the compressor (iteration 8). */
+  surge?: boolean;
+  /** Knock intensity (iteration 8): 0 = none, above 1 = heavy (research.md §4.3). */
+  knockIndex?: number;
   /** Ignition taken back by the knock control (iteration 8); 0 without knock. */
   knockRetard_deg?: number;
   /** Engaged gear (iteration 10): 0 = neutral, 1.. = forward gears; null without a gearbox. */
@@ -140,6 +160,27 @@ export interface LaunchSettings {
   retard_deg: number;
   /** Cut the spark during an upshift at open throttle instead of flaring (iteration 10). */
   flatShift: boolean;
+}
+
+/** What happens with the charge air when the throttle shuts (research.md §5.4). */
+export type BlowOffType = 'atmospheric' | 'recirculating' | 'none';
+
+/** Boost controller and blow-off valve (iteration 8, research.md §3.3). */
+export interface BoostSettings {
+  /** false = only the open-loop duty table. */
+  closedLoop: boolean;
+  kp_pct_per_kPa: number;
+  ki_pct_per_kPa_s: number;
+  kd_pct_s_per_kPa: number;
+  /** Absolute charge pressure at which the ECU cuts the fuel. */
+  overboostCut_kPaAbs: number;
+  blowOff: BlowOffType;
+}
+
+/** Fuel and knock control (iteration 8, research.md §4.3). */
+export interface KnockSettings {
+  controlEnabled: boolean;
+  octane_RON: number;
 }
 
 export interface DynoProgressPayload {
@@ -186,6 +227,8 @@ export type DynoProgressMessage = Envelope<'dynoProgress', DynoProgressPayload>;
 export type DynoResultMessage = Envelope<'dynoResult', DynoResultPayload>;
 export type OverrunSettingsMessage = Envelope<'overrunSettings', OverrunSettings>;
 export type LaunchSettingsMessage = Envelope<'launchSettings', LaunchSettings>;
+export type BoostSettingsMessage = Envelope<'boostSettings', BoostSettings>;
+export type KnockSettingsMessage = Envelope<'knockSettings', KnockSettings>;
 
 /** Everything simcore can send to the UI. */
 export type ServerMessage =
@@ -197,7 +240,9 @@ export type ServerMessage =
   | DynoProgressMessage
   | DynoResultMessage
   | OverrunSettingsMessage
-  | LaunchSettingsMessage;
+  | LaunchSettingsMessage
+  | BoostSettingsMessage
+  | KnockSettingsMessage;
 
 export interface StartRollerRunPayload {
   gear: number;
@@ -228,7 +273,12 @@ export type ClientMessage =
   | Envelope<'shift', { gear: number }>
   | Envelope<'setClutch', { pressed: boolean }>
   | Envelope<'setBrake', { value: number }>
-  | Envelope<'startRollerRun', StartRollerRunPayload>;
+  | Envelope<'startRollerRun', StartRollerRunPayload>
+  | Envelope<'getBoostSettings', Record<string, never>>
+  | Envelope<'setBoostSettings', BoostSettings>
+  | Envelope<'getKnockSettings', Record<string, never>>
+  | Envelope<'setKnockSettings', KnockSettings>
+  | Envelope<'loadEngine', { id: string }>;
 
 /** Volume 0..1; mute keeps the volume for later. */
 export interface AudioSettings {

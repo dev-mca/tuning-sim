@@ -8,12 +8,14 @@ import {
   tuneChanges,
 } from '../domain/tuneFile.ts';
 import {
-  type CellValue,
   type AudioSettings,
+  type BoostSettings,
+  type CellValue,
   type ClientMessage,
   type DynoResultPayload,
   type EngineState,
   type HelloPayload,
+  type KnockSettings,
   type LaunchSettings,
   type OverrunSettings,
   PROTOCOL_VERSION,
@@ -65,6 +67,16 @@ export interface SimSnapshot {
   launch: LaunchSettings | null;
   /** Launch settings as first received, for "revert". */
   originalLaunch: LaunchSettings | null;
+  /** Boost controller settings; null until simcore reported them. */
+  boost: BoostSettings | null;
+  /** Boost settings as first received, for "revert". */
+  originalBoost: BoostSettings | null;
+  /** Fuel and knock control; null until simcore reported them. */
+  knock: KnockSettings | null;
+  /** Knock settings as first received, for "revert". */
+  originalKnock: KnockSettings | null;
+  /** Engine that was requested but does not run yet. */
+  engineLoading: string | null;
   /** Whether the user holds the launch button (a live input like the pedal). */
   launchSwitch: boolean;
   /** Whether the user presses the clutch pedal (live input, iteration 10). */
@@ -78,8 +90,20 @@ export interface Toast {
   text: string;
 }
 
-/** Highest gear of the reference car (shared/engines/i6_30_na.json, drivetrain.gearRatios). */
-const MAX_GEAR = 6;
+/** For simcore versions that do not report the number of gears in hello. */
+const DEFAULT_GEARS = 6;
+
+/** Settings that belong to one engine; unknown again after another engine was loaded. */
+const UNKNOWN_SETTINGS = {
+  overrun: null,
+  originalOverrun: null,
+  launch: null,
+  originalLaunch: null,
+  boost: null,
+  originalBoost: null,
+  knock: null,
+  originalKnock: null,
+};
 
 function ordinal(gear: number): string {
   const suffix = gear === 1 ? 'st' : gear === 2 ? 'nd' : gear === 3 ? 'rd' : 'th';
@@ -130,10 +154,8 @@ export class SimStore {
       toast: null,
       sourceAddress: source.address,
       audio,
-      overrun: null,
-      originalOverrun: null,
-      launch: null,
-      originalLaunch: null,
+      ...UNKNOWN_SETTINGS,
+      engineLoading: null,
       launchSwitch: false,
       clutchPressed: false,
       brakePressed: false,
@@ -204,7 +226,7 @@ export class SimStore {
       return;
     }
     const target = gear + delta;
-    if (target < 0 || target > MAX_GEAR) {
+    if (target < 0 || target > (this.snapshot.hello?.engine.gears ?? DEFAULT_GEARS)) {
       return;
     }
     this.send({ type: 'shift', payload: { gear: target } });
@@ -272,6 +294,27 @@ export class SimStore {
     this.send({ type: 'setLaunchSettings', payload: settings });
   }
 
+  /** Changes boost controller and blow-off valve, optimistic like setOverrun. */
+  setBoost(settings: BoostSettings): void {
+    this.update({ boost: settings });
+    this.send({ type: 'setBoostSettings', payload: settings });
+  }
+
+  /** Changes fuel and knock control, optimistic like setOverrun. */
+  setKnock(settings: KnockSettings): void {
+    this.update({ knock: settings });
+    this.send({ type: 'setKnockSettings', payload: settings });
+  }
+
+  /** Asks simcore to run another engine; it answers with a new hello. */
+  loadEngine(id: string): void {
+    if (id === this.snapshot.hello?.engine.id) {
+      return;
+    }
+    this.update({ engineLoading: id });
+    this.send({ type: 'loadEngine', payload: { id } });
+  }
+
   /** Presses or releases the launch button; repeated calls with the same value send nothing. */
   setLaunchSwitch(held: boolean): void {
     if (this.snapshot.launchSwitch === held) {
@@ -287,13 +330,13 @@ export class SimStore {
     if (engine === undefined || this.snapshot.tables.size === 0) {
       return null;
     }
-    return createTuneFile(
-      engine,
-      this.snapshot.tables.values(),
-      savedAt,
-      this.snapshot.overrun ?? undefined,
-      this.snapshot.launch ?? undefined,
-    );
+    const { overrun, launch, boost, knock } = this.snapshot;
+    return createTuneFile(engine, this.snapshot.tables.values(), savedAt, {
+      ...(overrun === null ? {} : { overrun }),
+      ...(launch === null ? {} : { launch }),
+      ...(boost === null ? {} : { boost }),
+      ...(knock === null ? {} : { knock }),
+    });
   }
 
   /**
@@ -314,11 +357,17 @@ export class SimStore {
     if (tune.launch !== undefined) {
       this.setLaunch(tune.launch);
     }
+    if (tune.boost !== undefined) {
+      this.setBoost(tune.boost);
+    }
+    if (tune.knock !== undefined) {
+      this.setKnock(tune.knock);
+    }
     return changes.reduce((sum, change) => sum + change.cells.length, 0);
   }
 
   /**
-   * Restores tables (one undo step) and overrun settings as they came from the simulation.
+   * Restores tables (one undo step) and ECU settings as they came from the simulation.
    */
   revertToOriginal(): void {
     const changes = [...this.snapshot.tables.values()].flatMap((table) => {
@@ -333,6 +382,12 @@ export class SimStore {
     }
     if (this.snapshot.originalLaunch !== null) {
       this.setLaunch(this.snapshot.originalLaunch);
+    }
+    if (this.snapshot.originalBoost !== null) {
+      this.setBoost(this.snapshot.originalBoost);
+    }
+    if (this.snapshot.originalKnock !== null) {
+      this.setKnock(this.snapshot.originalKnock);
     }
   }
 
@@ -367,7 +422,7 @@ export class SimStore {
       // Nothing is known about the simulation until the next hello; gauges fall back to zero.
       this.state = null;
       this.pending.clear();
-      this.update({ status, sweep: IDLE_SWEEP });
+      this.update({ status, sweep: IDLE_SWEEP, engineLoading: null });
       return;
     }
     this.update({ status });
@@ -409,6 +464,18 @@ export class SimStore {
           originalLaunch: this.snapshot.originalLaunch ?? message.payload,
         });
         return;
+      case 'boostSettings':
+        this.update({
+          boost: message.payload,
+          originalBoost: this.snapshot.originalBoost ?? message.payload,
+        });
+        return;
+      case 'knockSettings':
+        this.update({
+          knock: message.payload,
+          originalKnock: this.snapshot.originalKnock ?? message.payload,
+        });
+        return;
       case 'ack':
         return;
     }
@@ -420,7 +487,12 @@ export class SimStore {
    */
   private handleHello(hello: HelloPayload): void {
     const engineChanged = this.snapshot.hello?.engine.id !== hello.engine.id;
-    this.update({ hello, ...(engineChanged ? { originalTables: new Map() } : {}) });
+    if (engineChanged) {
+      // Tables and settings belong to the engine; dyno runs stay, to compare engines.
+      this.history.clear();
+      this.update({ tables: new Map(), originalTables: new Map(), ...UNKNOWN_SETTINGS });
+    }
+    this.update({ hello, engineLoading: null, sweep: IDLE_SWEEP });
     for (const table of hello.tables) {
       this.send({ type: 'getTable', payload: { id: table.id } });
     }
@@ -428,6 +500,8 @@ export class SimStore {
     this.send({ type: 'setAudio', payload: this.snapshot.audio });
     this.send({ type: 'getOverrunSettings', payload: {} });
     this.send({ type: 'getLaunchSettings', payload: {} });
+    this.send({ type: 'getBoostSettings', payload: {} });
+    this.send({ type: 'getKnockSettings', payload: {} });
     // A held button may have been released while disconnected: start released (safe).
     this.update({ launchSwitch: false, clutchPressed: false, brakePressed: false });
     this.send({ type: 'setLaunchSwitch', payload: { held: false } });
@@ -443,6 +517,15 @@ export class SimStore {
     }
     if (request?.type === 'setOverrunSettings') {
       this.send({ type: 'getOverrunSettings', payload: {} });
+    }
+    if (request?.type === 'setBoostSettings') {
+      this.send({ type: 'getBoostSettings', payload: {} });
+    }
+    if (request?.type === 'setKnockSettings') {
+      this.send({ type: 'getKnockSettings', payload: {} });
+    }
+    if (request?.type === 'loadEngine') {
+      this.update({ engineLoading: null });
     }
     if (request?.type === 'setLaunchSettings') {
       this.send({ type: 'getLaunchSettings', payload: {} });
@@ -478,7 +561,13 @@ export class SimStore {
     const runNumber = this.nextRunNumber++;
     const note = this.sweepTune ?? this.describeTune();
     this.sweepTune = null;
-    const runs = addRun(this.snapshot.runs, runNumber, result, note);
+    const runs = addRun(
+      this.snapshot.runs,
+      runNumber,
+      result,
+      note,
+      this.snapshot.hello?.engine.name,
+    );
     const last = runs.at(-1);
     if (last !== undefined && result.kind === 'roller' && result.gear !== null) {
       last.label = `${last.label} · roller ${ordinal(result.gear)}`;

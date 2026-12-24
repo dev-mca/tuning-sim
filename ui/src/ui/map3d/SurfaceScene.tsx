@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BufferAttribute, BufferGeometry, DoubleSide, type Mesh } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+import { tablePosition } from '../../domain/operatingPoint.ts';
 import { formatClean } from '../../domain/units.ts';
 import type { TableData } from '../../protocol/messages.ts';
 import type { SimStore } from '../../state/simStore.ts';
@@ -203,13 +204,14 @@ function OperatingPointMarker({ table, store }: { table: TableData; store: SimSt
     if (ball.current === null || stem.current === null) {
       return;
     }
-    const visible = state !== null;
+    const position = state === null ? null : tablePosition(table, state);
+    const visible = position !== null;
     ball.current.visible = visible;
     stem.current.visible = visible;
-    if (state === null) {
+    if (position === null) {
       return;
     }
-    const [x, y, z] = operatingPoint(table, state.rpm, state.map_kPa, BOX);
+    const [x, y, z] = operatingPoint(table, position.x, position.y, BOX);
     ball.current.position.set(x, y, z);
     stem.current.position.set(x, y / 2, z);
     // The stem is a unit-height cylinder; a zero scale would make its matrix singular.

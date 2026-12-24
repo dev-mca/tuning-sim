@@ -12,6 +12,8 @@ export interface DynoRun {
   visible: boolean;
   /** Which tune produced the run, e.g. "ignition: 12 cells, mean −2.5 deg BTDC". */
   note: string;
+  /** Name of the engine that was measured. */
+  engine: string;
   result: DynoResultPayload;
 }
 
@@ -24,13 +26,22 @@ export function addRun(
   runNumber: number,
   result: DynoResultPayload,
   note = '',
+  engine = '',
 ): DynoRun[] {
   const kept = runs.length >= MAX_RUNS ? runs.slice(runs.length - MAX_RUNS + 1) : [...runs];
   const usedSlots = new Set(kept.map((run) => run.colorSlot));
   const colorSlot = firstFreeSlot(usedSlots);
   return [
     ...kept,
-    { id: runNumber, label: `Run ${String(runNumber)}`, colorSlot, visible: true, note, result },
+    {
+      id: runNumber,
+      label: `Run ${String(runNumber)}`,
+      colorSlot,
+      visible: true,
+      note,
+      engine,
+      result,
+    },
   ];
 }
 

@@ -143,4 +143,28 @@ describe('UI store against a live simcore', () => {
     },
     TIMEOUT_MS,
   );
+
+  it(
+    'switches to the turbo engine, builds boost and switches back (iteration 8)',
+    async () => {
+      const original = store.getSnapshot().hello?.engine.id ?? '';
+      const loaded = (id: string) => () => {
+        const { hello, tables } = store.getSnapshot();
+        return hello?.engine.id === id && tables.size === hello.tables.length;
+      };
+      store.loadEngine('i6_30_turbo');
+      await waitFor('the turbo engine', loaded('i6_30_turbo'));
+      expect(store.getSnapshot().tables.has('boostTarget')).toBe(true);
+      store.startSweep({ rpmFrom: 2500, rpmTo: 4000, rate_rpm_s: 1000, pedal: 1 });
+      await waitFor('boost', () => (store.latestState()?.boost_kPa ?? 0) > 60);
+      const run = await waitFor('the turbo run', () =>
+        store.getSnapshot().runs.find((candidate) => candidate.engine.includes('turbo')),
+      );
+      expect(peakOf(run.result.torque_Nm, run.result.rpm)?.value ?? 0).toBeGreaterThan(400);
+      store.loadEngine(original);
+      await waitFor('the original engine', loaded(original));
+      expect(store.latestState()?.boost_kPa ?? null).toBeNull();
+    },
+    2 * TIMEOUT_MS,
+  );
 });

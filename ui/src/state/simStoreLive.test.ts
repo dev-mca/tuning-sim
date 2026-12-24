@@ -420,3 +420,80 @@ describe('SimStore drivetrain', () => {
     expect(store.getSnapshot().sweep.active).toBe(false);
   });
 });
+
+describe('changing the engine', () => {
+  const BOOST = {
+    closedLoop: true,
+    kp_pct_per_kPa: 0.4,
+    ki_pct_per_kPa_s: 0.8,
+    kd_pct_s_per_kPa: 0.02,
+    overboostCut_kPaAbs: 260,
+    blowOff: 'atmospheric' as const,
+  };
+  const TURBO: HelloPayload = {
+    ...HELLO,
+    engine: { ...HELLO.engine, id: 'i6_30_turbo', gears: 5, charging: 'turbo' },
+  };
+
+  function connected(): { source: ScriptedSource; store: SimStore } {
+    const source = new ScriptedSource();
+    const store = new SimStore(source);
+    store.start();
+    source.status('connected');
+    source.server({ type: 'hello', payload: HELLO });
+    source.server({
+      type: 'table',
+      payload: ignition([
+        [10, 10],
+        [20, 20],
+      ]),
+    });
+    return { source, store };
+  }
+
+  it('forgets tables, settings and undo steps of the old engine', () => {
+    const { source, store } = connected();
+    source.server({ type: 'boostSettings', payload: BOOST });
+    store.editTable('ignition', [{ x: 0, y: 0, value: 12 }]);
+    store.loadEngine('i6_30_turbo');
+    expect(store.getSnapshot().engineLoading).toBe('i6_30_turbo');
+    source.server({ type: 'hello', payload: TURBO });
+    const snapshot = store.getSnapshot();
+    expect(snapshot.engineLoading).toBeNull();
+    expect(snapshot.tables.size).toBe(0);
+    expect(snapshot.canUndo).toBe(false);
+    expect(snapshot.boost).toBeNull();
+    expect(source.sentOfType('getBoostSettings')).toHaveLength(2); // once per hello
+  });
+
+  it('keeps the tables when the same engine reconnects', () => {
+    const { source, store } = connected();
+    source.server({ type: 'hello', payload: HELLO });
+    expect(store.getSnapshot().tables.size).toBe(1);
+  });
+
+  it('unlocks the selection again if the engine cannot be loaded', () => {
+    const { source, store } = connected();
+    store.loadEngine('w16');
+    const id = source.sentOfType('loadEngine')[0]?.id;
+    source.server({ type: 'error', id, payload: { message: 'unknown engine' } });
+    expect(store.getSnapshot().engineLoading).toBeNull();
+    expect(store.getSnapshot().toast?.text).toBe('unknown engine');
+  });
+
+  it('asks for the real settings after a rejected change', () => {
+    const { source, store } = connected();
+    store.setBoost({ ...BOOST, kp_pct_per_kPa: 99 });
+    const id = source.sentOfType('setBoostSettings')[0]?.id;
+    source.server({ type: 'error', id, payload: { message: 'too much' } });
+    expect(source.sentOfType('getBoostSettings')).toHaveLength(2);
+  });
+
+  it('reverts boost and knock settings to the stock tune', () => {
+    const { source, store } = connected();
+    source.server({ type: 'boostSettings', payload: BOOST });
+    store.setBoost({ ...BOOST, blowOff: 'none' });
+    store.revertToOriginal();
+    expect(store.getSnapshot().boost).toEqual(BOOST);
+  });
+});

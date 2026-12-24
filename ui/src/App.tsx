@@ -5,7 +5,10 @@ import type { SourceKind } from './sim/SimSource.ts';
 import { loadAudioPreference } from './state/audioPreference.ts';
 import { SimStore } from './state/simStore.ts';
 import { StoreContext, useSnapshot } from './state/StoreContext.ts';
+import { BoostPanel } from './ui/boost/BoostPanel.tsx';
+import { KnockPanel } from './ui/boost/KnockPanel.tsx';
 import { ControlBar } from './ui/controls/ControlBar.tsx';
+import { EngineSelect } from './ui/controls/EngineSelect.tsx';
 import { TuneMenu } from './ui/controls/TuneMenu.tsx';
 import { DynoPanel } from './ui/dyno/DynoPanel.tsx';
 import { GaugeCluster } from './ui/gauges/GaugeCluster.tsx';
@@ -66,7 +69,10 @@ function Cockpit({ onSourceChange }: { onSourceChange: (kind: SourceKind) => voi
               : `${hello.engine.name} · ${hello.engine.displacement_l.toFixed(3)} l · simcore ${hello.simcore}`}
           </p>
         </div>
-        <TuneMenu />
+        <div className="flex flex-wrap items-center gap-4">
+          <EngineSelect />
+          <TuneMenu />
+        </div>
       </header>
       <ConnectionBanner
         onUseFake={() => {
@@ -77,13 +83,15 @@ function Cockpit({ onSourceChange }: { onSourceChange: (kind: SourceKind) => voi
       <main className="grid flex-1 grid-cols-1 gap-4 xl:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-4">
           <TablePanel />
+          <BoostPanel />
+          <KnockPanel />
           <DrivetrainPanel />
-          <OverrunPanel />
-          <LaunchPanel />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <DynoPanel />
           <Map3dPanel />
+          <OverrunPanel />
+          <LaunchPanel />
         </div>
       </main>
       <ControlBar onSourceChange={onSourceChange} />
