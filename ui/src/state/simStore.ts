@@ -1,3 +1,4 @@
+import { superchargerName } from '../domain/charging.ts';
 import { EditHistory, type EditStep } from '../domain/editHistory.ts';
 import { applyCells, readCells } from '../domain/tableEdit.ts';
 import {
@@ -21,6 +22,7 @@ import {
   PROTOCOL_VERSION,
   type ServerMessage,
   type StartSweepPayload,
+  type SuperchargerSettings,
   type TableData,
   type TableId,
 } from '../protocol/messages.ts';
@@ -75,6 +77,10 @@ export interface SimSnapshot {
   knock: KnockSettings | null;
   /** Knock settings as first received, for "revert". */
   originalKnock: KnockSettings | null;
+  /** Supercharger pulley; null until simcore reported it, and for engines without one. */
+  supercharger: SuperchargerSettings | null;
+  /** The pulley as first received, for "revert". */
+  originalSupercharger: SuperchargerSettings | null;
   /** Engine that was requested but does not run yet. */
   engineLoading: string | null;
   /** Whether the user holds the launch button (a live input like the pedal). */
@@ -103,6 +109,8 @@ const UNKNOWN_SETTINGS = {
   originalBoost: null,
   knock: null,
   originalKnock: null,
+  supercharger: null,
+  originalSupercharger: null,
 };
 
 function ordinal(gear: number): string {
@@ -306,6 +314,12 @@ export class SimStore {
     this.send({ type: 'setKnockSettings', payload: settings });
   }
 
+  /** Fits another supercharger pulley, optimistic like setOverrun. */
+  setSupercharger(settings: SuperchargerSettings): void {
+    this.update({ supercharger: settings });
+    this.send({ type: 'setSuperchargerSettings', payload: settings });
+  }
+
   /** Asks simcore to run another engine; it answers with a new hello. */
   loadEngine(id: string): void {
     if (id === this.snapshot.hello?.engine.id) {
@@ -330,12 +344,13 @@ export class SimStore {
     if (engine === undefined || this.snapshot.tables.size === 0) {
       return null;
     }
-    const { overrun, launch, boost, knock } = this.snapshot;
+    const { overrun, launch, boost, knock, supercharger } = this.snapshot;
     return createTuneFile(engine, this.snapshot.tables.values(), savedAt, {
       ...(overrun === null ? {} : { overrun }),
       ...(launch === null ? {} : { launch }),
       ...(boost === null ? {} : { boost }),
       ...(knock === null ? {} : { knock }),
+      ...(supercharger === null ? {} : { supercharger }),
     });
   }
 
@@ -363,6 +378,9 @@ export class SimStore {
     if (tune.knock !== undefined) {
       this.setKnock(tune.knock);
     }
+    if (tune.supercharger !== undefined) {
+      this.setSupercharger(tune.supercharger);
+    }
     return changes.reduce((sum, change) => sum + change.cells.length, 0);
   }
 
@@ -388,6 +406,9 @@ export class SimStore {
     }
     if (this.snapshot.originalKnock !== null) {
       this.setKnock(this.snapshot.originalKnock);
+    }
+    if (this.snapshot.originalSupercharger !== null) {
+      this.setSupercharger(this.snapshot.originalSupercharger);
     }
   }
 
@@ -476,6 +497,12 @@ export class SimStore {
           originalKnock: this.snapshot.originalKnock ?? message.payload,
         });
         return;
+      case 'superchargerSettings':
+        this.update({
+          supercharger: message.payload,
+          originalSupercharger: this.snapshot.originalSupercharger ?? message.payload,
+        });
+        return;
       case 'ack':
         return;
     }
@@ -502,6 +529,9 @@ export class SimStore {
     this.send({ type: 'getLaunchSettings', payload: {} });
     this.send({ type: 'getBoostSettings', payload: {} });
     this.send({ type: 'getKnockSettings', payload: {} });
+    if (superchargerName(hello.engine.charging) !== null) {
+      this.send({ type: 'getSuperchargerSettings', payload: {} });
+    }
     // A held button may have been released while disconnected: start released (safe).
     this.update({ launchSwitch: false, clutchPressed: false, brakePressed: false });
     this.send({ type: 'setLaunchSwitch', payload: { held: false } });
@@ -523,6 +553,9 @@ export class SimStore {
     }
     if (request?.type === 'setKnockSettings') {
       this.send({ type: 'getKnockSettings', payload: {} });
+    }
+    if (request?.type === 'setSuperchargerSettings') {
+      this.send({ type: 'getSuperchargerSettings', payload: {} });
     }
     if (request?.type === 'loadEngine') {
       this.update({ engineLoading: null });

@@ -167,4 +167,31 @@ describe('UI store against a live simcore', () => {
     },
     2 * TIMEOUT_MS,
   );
+
+  it(
+    'a smaller pulley gives the supercharged V8 more boost (iteration 9)',
+    async () => {
+      const original = store.getSnapshot().hello?.engine.id ?? '';
+      const loaded = (id: string) => () => {
+        const { hello, tables } = store.getSnapshot();
+        return hello?.engine.id === id && tables.size === hello.tables.length;
+      };
+      const peakBoost = async (runs: number) => {
+        store.startSweep({ rpmFrom: 2500, rpmTo: 4000, rate_rpm_s: 1000, pedal: 1 });
+        const run = await waitFor('the run', () => store.getSnapshot().runs[runs]);
+        return Math.max(...run.result.map_kPa);
+      };
+      store.loadEngine('v8_62_supercharged');
+      await waitFor('the V8', loaded('v8_62_supercharged'));
+      const stock = await waitFor('the pulley', () => store.getSnapshot().supercharger);
+      const runs = store.getSnapshot().runs.length;
+      const stockBoost = await peakBoost(runs);
+      store.setSupercharger({ beltRatio: stock.beltRatio + 0.4 });
+      expect(await peakBoost(runs + 1)).toBeGreaterThan(stockBoost + 10);
+      store.loadEngine(original);
+      await waitFor('the original engine', loaded(original));
+      expect(store.getSnapshot().supercharger).toBeNull();
+    },
+    2 * TIMEOUT_MS,
+  );
 });

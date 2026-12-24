@@ -116,6 +116,12 @@ export interface EngineState {
   wastegateDuty_pct?: number | null;
   /** Boost the ECU aims for, relative to ambient like boost_kPa (iteration 8). */
   boostTarget_kPa?: number | null;
+  /** Rotor or wheel speed of the supercharger (iteration 9); null without one. */
+  superchargerSpeed_rpm?: number | null;
+  /** Power the belt takes from the crankshaft (iteration 9). */
+  superchargerPower_kW?: number | null;
+  /** Opening of the supercharger bypass (iteration 9): 0 at full load, open at part load. */
+  bypass_pct?: number | null;
   /** The blow-off valve lets air out (iteration 8). */
   blowOff?: boolean;
   /** Air flows backwards through the compressor (iteration 8). */
@@ -183,6 +189,12 @@ export interface KnockSettings {
   octane_RON: number;
 }
 
+/** Belt drive of the supercharger (iteration 9, research.md §5.5). */
+export interface SuperchargerSettings {
+  /** Input shaft speed / crank speed; a smaller pulley = higher ratio = more boost. */
+  beltRatio: number;
+}
+
 export interface DynoProgressPayload {
   progress: number;
   rpm: number;
@@ -229,6 +241,7 @@ export type OverrunSettingsMessage = Envelope<'overrunSettings', OverrunSettings
 export type LaunchSettingsMessage = Envelope<'launchSettings', LaunchSettings>;
 export type BoostSettingsMessage = Envelope<'boostSettings', BoostSettings>;
 export type KnockSettingsMessage = Envelope<'knockSettings', KnockSettings>;
+export type SuperchargerSettingsMessage = Envelope<'superchargerSettings', SuperchargerSettings>;
 
 /** Everything simcore can send to the UI. */
 export type ServerMessage =
@@ -242,7 +255,8 @@ export type ServerMessage =
   | OverrunSettingsMessage
   | LaunchSettingsMessage
   | BoostSettingsMessage
-  | KnockSettingsMessage;
+  | KnockSettingsMessage
+  | SuperchargerSettingsMessage;
 
 export interface StartRollerRunPayload {
   gear: number;
@@ -278,6 +292,8 @@ export type ClientMessage =
   | Envelope<'setBoostSettings', BoostSettings>
   | Envelope<'getKnockSettings', Record<string, never>>
   | Envelope<'setKnockSettings', KnockSettings>
+  | Envelope<'getSuperchargerSettings', Record<string, never>>
+  | Envelope<'setSuperchargerSettings', SuperchargerSettings>
   | Envelope<'loadEngine', { id: string }>;
 
 /** Volume 0..1; mute keeps the volume for later. */

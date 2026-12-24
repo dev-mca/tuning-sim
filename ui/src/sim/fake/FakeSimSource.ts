@@ -198,6 +198,10 @@ export class FakeSimSource implements SimSource {
         this.ack(message.id);
         this.emitKnock();
         return;
+      case 'getSuperchargerSettings':
+      case 'setSuperchargerSettings':
+        this.error(message.id, 'this engine has no supercharger');
+        return;
       case 'loadEngine':
         this.error(message.id, 'the fake source only has the reference engine');
         return;

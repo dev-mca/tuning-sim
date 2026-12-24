@@ -223,3 +223,12 @@ describe('boost and knock settings in tune files', () => {
     expect(() => parseTuneFile(JSON.stringify(badKnock))).toThrow(/knock settings/);
   });
 });
+
+describe('supercharger pulley in tune files', () => {
+  it('survives a round trip and is checked when loading', () => {
+    const tune = createTuneFile('v8', [], new Date(0), { supercharger: { beltRatio: 2.4 } });
+    expect(parseTuneFile(JSON.stringify(tune)).supercharger).toEqual({ beltRatio: 2.4 });
+    const broken = { ...tune, supercharger: { beltRatio: 'big' } };
+    expect(() => parseTuneFile(JSON.stringify(broken))).toThrow(/supercharger settings/);
+  });
+});

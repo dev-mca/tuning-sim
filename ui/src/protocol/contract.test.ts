@@ -136,6 +136,9 @@ const state: Required<EngineState> = {
   turboSpeed_rpm: null,
   wastegateDuty_pct: null,
   boostTarget_kPa: null,
+  superchargerSpeed_rpm: null,
+  superchargerPower_kW: null,
+  bypass_pct: null,
   blowOff: false,
   surge: false,
   knockIndex: 0,
@@ -208,6 +211,7 @@ const SERVER_SAMPLES: Sample<ServerMessage> = {
   launchSettings: { v: 1, type: 'launchSettings', payload: launch },
   boostSettings: { v: 1, type: 'boostSettings', payload: boost },
   knockSettings: { v: 1, type: 'knockSettings', payload: knock },
+  superchargerSettings: { v: 1, type: 'superchargerSettings', payload: { beltRatio: 2.2 } },
 };
 
 const sweep: Required<StartSweepPayload> = {
@@ -255,6 +259,13 @@ const CLIENT_SAMPLES: Sample<ClientMessage> = {
   setBoostSettings: { v: 1, type: 'setBoostSettings', id: '17', payload: boost },
   getKnockSettings: { v: 1, type: 'getKnockSettings', id: '18', payload: {} },
   setKnockSettings: { v: 1, type: 'setKnockSettings', id: '19', payload: knock },
+  getSuperchargerSettings: { v: 1, type: 'getSuperchargerSettings', id: '21', payload: {} },
+  setSuperchargerSettings: {
+    v: 1,
+    type: 'setSuperchargerSettings',
+    id: '22',
+    payload: { beltRatio: 2.4 },
+  },
   loadEngine: { v: 1, type: 'loadEngine', id: '20', payload: { id: 'i6_30_turbo' } },
 };
 

@@ -496,4 +496,24 @@ describe('changing the engine', () => {
     store.revertToOriginal();
     expect(store.getSnapshot().boost).toEqual(BOOST);
   });
+
+  it('handles the supercharger pulley only for engines that have one', () => {
+    const { source, store } = connected();
+    expect(source.sentOfType('getSuperchargerSettings')).toHaveLength(0);
+    source.server({
+      type: 'hello',
+      payload: { ...HELLO, engine: { ...HELLO.engine, id: 'v8', charging: 'screw' } },
+    });
+    expect(source.sentOfType('getSuperchargerSettings')).toHaveLength(1);
+    source.server({ type: 'superchargerSettings', payload: { beltRatio: 2.2 } });
+    store.setSupercharger({ beltRatio: 2.6 });
+    expect(store.getSnapshot().supercharger).toEqual({ beltRatio: 2.6 });
+
+    const id = source.sentOfType('setSuperchargerSettings')[0]?.id;
+    source.server({ type: 'error', id, payload: { message: 'too small a pulley' } });
+    expect(source.sentOfType('getSuperchargerSettings')).toHaveLength(2);
+
+    store.revertToOriginal();
+    expect(store.getSnapshot().supercharger).toEqual({ beltRatio: 2.2 });
+  });
 });

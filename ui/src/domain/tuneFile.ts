@@ -4,6 +4,7 @@ import type {
   KnockSettings,
   LaunchSettings,
   OverrunSettings,
+  SuperchargerSettings,
   TableData,
   TableId,
 } from '../protocol/messages.ts';
@@ -37,10 +38,15 @@ export interface TuneFile {
   boost?: BoostSettings;
   /** Fuel and knock control; optional, since iteration 8. */
   knock?: KnockSettings;
+  /** Supercharger pulley; optional, since iteration 9. */
+  supercharger?: SuperchargerSettings;
 }
 
 /** ECU settings besides the tables; all optional, see TuneFile. */
-export type TuneSettings = Pick<TuneFile, 'overrun' | 'launch' | 'boost' | 'knock'>;
+export type TuneSettings = Pick<
+  TuneFile,
+  'overrun' | 'launch' | 'boost' | 'knock' | 'supercharger'
+>;
 
 /** A tune file that cannot be used; the message is shown to the user. */
 export class TuneFileError extends Error {
@@ -124,6 +130,12 @@ export function parseTuneFile(text: string): TuneFile {
   }
   if (data.knock !== undefined && !isKnockSettings(data.knock)) {
     throw new TuneFileError('knock settings are malformed');
+  }
+  if (
+    data.supercharger !== undefined &&
+    !(isRecord(data.supercharger) && Number.isFinite(data.supercharger.beltRatio))
+  ) {
+    throw new TuneFileError('supercharger settings are malformed');
   }
   return data as unknown as TuneFile;
 }
