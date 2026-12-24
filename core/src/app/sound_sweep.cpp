@@ -25,6 +25,9 @@ std::vector<float> renderSweepSound(const EngineDefinition& definition,
     Tune tune = Tune::fromTables(definition.tables);
     tune.ignition = tune.ignition.withOffset(options.ignitionOffset_deg);
     EngineSimulation simulation(definition, tune);
+    const ExhaustSettings exhaust{options.primaryLength_m.value_or(simulation.primaryLength_m()),
+                                  options.pulseModel};
+    simulation.setPrimaryLength_m(exhaust.primaryLength_m);
     SweepRun sweep(options.sweep, definition.inertia_kgm2, simulation.timeStep_s());
 
     const auto sampleRate = static_cast<double>(options.sampleRate);
@@ -36,7 +39,8 @@ std::vector<float> renderSweepSound(const EngineDefinition& definition,
     std::vector<float> output;
     std::vector<float> block(framesPerStep * kStereo);
     while (!sweep.finished()) {
-        renderer.publish(acousticParams(sweep.step(simulation), definition));
+        renderer.publish(
+            acousticParams(sweep.step(simulation), definition, BlowOffType::Atmospheric, exhaust));
         renderer.render(block);
         output.insert(output.end(), block.begin(), block.end());
     }

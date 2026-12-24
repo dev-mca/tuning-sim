@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstddef>
 #include <numbers>
+#include <stdexcept>
+#include <utility>
 
 namespace simcore::acoustic {
 
@@ -33,15 +35,44 @@ double crossingFraction(double previous_deg, double step_deg, double target_deg)
     return distance <= step_deg ? distance / step_deg : -1.0;
 }
 
+struct BinPosition {
+    std::size_t lower;
+    std::size_t upper;
+    float fraction; // 0 = at lower, 1 = at upper
+};
+
+/// Neighbouring bins of `value`, clamped at the ends of the axis.
+BinPosition locate(const std::vector<double>& bins, double value) noexcept {
+    const auto above = std::upper_bound(bins.begin(), bins.end(), value);
+    if (above == bins.begin()) {
+        return {0, 0, 0.0F};
+    }
+    if (above == bins.end()) {
+        return {bins.size() - 1, bins.size() - 1, 0.0F};
+    }
+    const auto upper = static_cast<std::size_t>(above - bins.begin());
+    const std::size_t lower = upper - 1;
+    return {lower, upper, static_cast<float>((value - bins[lower]) / (bins[upper] - bins[lower]))};
+}
+
 } // namespace
 
 PulseSource::PulseSource(const std::vector<CylinderSpec>& cylinders, float sampleRate,
-                         std::uint32_t seed)
-    : sampleRate_(static_cast<double>(sampleRate)), seed_(seed), random_(seed) {
+                         std::uint32_t seed, PulseShapeTable shapes)
+    : shapes_(std::move(shapes)), sampleRate_(static_cast<double>(sampleRate)), seed_(seed),
+      random_(seed) {
+    if (!shapes_.empty() &&
+        (shapes_.points < 2 || shapes_.points > kMaxShapePoints || shapes_.duration_deg <= 0.0 ||
+         shapes_.values.size() !=
+             shapes_.points * shapes_.speedBins_rpm.size() * shapes_.loadBins.size())) {
+        throw std::invalid_argument("malformed exhaust pulse shapes");
+    }
     cylinders_.reserve(cylinders.size());
     for (const CylinderSpec& spec : cylinders) {
         const double evo = wrapAngle(spec.firingAngle_deg + kEvoAfterTdc_deg);
-        cylinders_.push_back({evo, evo, 1.0F});
+        Cylinder cylinder{};
+        cylinder.evoAngle_deg = cylinder.nextTrigger_deg = evo;
+        cylinders_.push_back(cylinder);
     }
     reset();
 }
@@ -76,6 +107,79 @@ float PulseSource::pulseShape(double phase, double riseFraction) noexcept {
     return static_cast<float>(value);
 }
 
+void PulseSource::blendShape(double speed_rpm, Shape& shape) const noexcept {
+    const BinPosition speed = locate(shapes_.speedBins_rpm, speed_rpm);
+    const BinPosition load = locate(shapes_.loadBins, static_cast<double>(shapeLoad_));
+    const auto row = [&](std::size_t loadIndex, std::size_t speedIndex) {
+        return shapes_.values.data() +
+               (loadIndex * shapes_.speedBins_rpm.size() + speedIndex) * shapes_.points;
+    };
+    const float* lowSlow = row(load.lower, speed.lower);
+    const float* lowFast = row(load.lower, speed.upper);
+    const float* highSlow = row(load.upper, speed.lower);
+    const float* highFast = row(load.upper, speed.upper);
+    const auto valueAt = [&](std::size_t i) {
+        const float low = std::lerp(lowSlow[i], lowFast[i], speed.fraction);
+        const float high = std::lerp(highSlow[i], highFast[i], speed.fraction);
+        return std::lerp(low, high, load.fraction);
+    };
+    // Resample to the full resolution, which the steep fronts need.
+    for (std::size_t i = 0; i < shape.size(); ++i) {
+        const double position =
+            static_cast<double>(i * (shapes_.points - 1)) / static_cast<double>(shape.size() - 1);
+        const std::size_t lower = std::min(static_cast<std::size_t>(position), shapes_.points - 2);
+        shape[i] = std::lerp(valueAt(lower), valueAt(lower + 1),
+                             static_cast<float>(position - static_cast<double>(lower)));
+    }
+}
+
+void PulseSource::steepen(Shape& shape, double lead) noexcept {
+    const double step = 1.0 / static_cast<double>(shape.size() - 1);
+    double steepestRise = 0.0; // per pulse duration
+    for (std::size_t i = 1; i < shape.size(); ++i) {
+        steepestRise = std::max(steepestRise, static_cast<double>(shape[i] - shape[i - 1]) / step);
+    }
+    if (steepestRise <= 0.0) {
+        return;
+    }
+    const double limitedLead = std::min(lead, kMaxSteepening / steepestRise);
+    // The value at phase x arrives at x - lead * value. This stays monotonic (see the limit),
+    // so one walk through the source finds the values for all target points.
+    const auto arrival = [&](std::size_t i) {
+        return static_cast<double>(i) * step - limitedLead * static_cast<double>(shape[i]);
+    };
+    Shape result{};
+    std::size_t source = 0;
+    for (std::size_t target = 0; target < shape.size(); ++target) {
+        const double phase = static_cast<double>(target) * step;
+        while (source + 2 < shape.size() && arrival(source + 1) < phase) {
+            ++source;
+        }
+        const double from = arrival(source);
+        const double fraction = std::clamp((phase - from) / (arrival(source + 1) - from), 0.0, 1.0);
+        result[target] = std::lerp(shape[source], shape[source + 1], static_cast<float>(fraction));
+    }
+    shape = result;
+}
+
+float PulseSource::shapedPulse(double phase, const Shape& shape) noexcept {
+    if (phase < 0.0 || phase >= 1.0) {
+        return 0.0F;
+    }
+    // Catmull-Rom spline: continuous slope, so the points do not add harmonics of their own.
+    const double position = phase * static_cast<double>(shape.size() - 1);
+    const std::size_t i = std::min(static_cast<std::size_t>(position), shape.size() - 2);
+    const auto t = static_cast<float>(position - static_cast<double>(i));
+    const float p1 = shape[i];
+    const float p2 = shape[i + 1];
+    const float p0 = i > 0 ? shape[i - 1] : p1;
+    const float p3 = i + 2 < shape.size() ? shape[i + 2] : p2;
+    return p1 +
+           0.5F * t *
+               (p2 - p0 +
+                t * (2.0F * p0 - 5.0F * p1 + 4.0F * p2 - p3 + t * (3.0F * (p1 - p2) + p3 - p0)));
+}
+
 std::uint32_t PulseSource::process(double speed_rpm, float load, std::span<float> out) noexcept {
     const double step_deg = speed_rpm / kSecondsPerMinute * kDegPerRevolution / sampleRate_;
     const double previous = crankAngle_deg_;
@@ -105,7 +209,16 @@ std::uint32_t PulseSource::process(double speed_rpm, float load, std::span<float
                 opened |= 1U << k;
             }
             cylinder.pulseStart = now - 1.0 + fraction; // between the previous and this sample
-            cylinder.pulseDuration = durationSamples;
+            cylinder.shaped = useShapes_;
+            if (cylinder.shaped) {
+                blendShape(speed_rpm, cylinder.shape);
+                const double duration_s = shapes_.duration_deg / degPerSecond;
+                steepen(cylinder.shape,
+                        kCrestLead_s * static_cast<double>(loadAmplitude) / duration_s);
+            }
+            // The real event follows the crank from EVO to EVC, whatever the speed.
+            cylinder.pulseDuration =
+                cylinder.shaped ? shapes_.duration_deg / step_deg : durationSamples;
             cylinder.riseFraction = riseFraction;
             cylinder.amplitude = loadAmplitude * cylinder.imbalance *
                                  (1.0F + amplitudeVariation_ * random_.gaussian());
@@ -114,7 +227,9 @@ std::uint32_t PulseSource::process(double speed_rpm, float load, std::span<float
         float value = 0.0F;
         if (cylinder.active) {
             const double phase = (now - cylinder.pulseStart) / cylinder.pulseDuration;
-            value = cylinder.amplitude * pulseShape(phase, cylinder.riseFraction);
+            value = cylinder.amplitude * (cylinder.shaped
+                                              ? kShapeGain * shapedPulse(phase, cylinder.shape)
+                                              : pulseShape(phase, cylinder.riseFraction));
             cylinder.active = phase < 1.0;
         }
         out[k] = value;

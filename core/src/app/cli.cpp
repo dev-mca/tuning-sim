@@ -33,6 +33,24 @@ BlowOffType parseBlowOff(const std::string& text) {
     throw std::invalid_argument("--blow-off must be atmospheric, recirculating or none");
 }
 
+double parsePrimaryLength(const std::string& text, const std::string& option) {
+    const double length_m = parseNumber(text, option);
+    if (const std::string error = validateExhaustSettings({length_m}); !error.empty()) {
+        throw std::invalid_argument(option + ": " + error);
+    }
+    return length_m;
+}
+
+PulseModel parsePulseModel(const std::string& text) {
+    if (text == "classic") {
+        return PulseModel::Classic;
+    }
+    if (text == "gas-dynamics") {
+        return PulseModel::GasDynamics;
+    }
+    throw std::invalid_argument("--pulses must be classic or gas-dynamics");
+}
+
 class ArgumentReader {
 public:
     explicit ArgumentReader(const std::vector<std::string>& arguments) : arguments_(arguments) {}
@@ -109,6 +127,10 @@ CliParseResult parseCommandLine(const std::vector<std::string>& arguments) {
                 options.overrunEnrichment = parseNumber(reader.value(option), option);
             } else if (option == "--ignition-offset") {
                 options.ignitionOffset_deg = parseNumber(reader.value(option), option);
+            } else if (option == "--primary-length") {
+                options.primaryLength_m = parsePrimaryLength(reader.value(option), option);
+            } else if (option == "--pulses") {
+                options.pulseModel = parsePulseModel(reader.value(option));
             } else if (option == "--no-audio") {
                 options.audio = false;
             } else if (option == "--rate") {
@@ -130,6 +152,8 @@ std::string usageText() {
            "                                             full-load dyno sweep as CSV on stdout\n"
            "  simcore --sound-sweep <file.wav> [--ignition-offset <deg>] [--rate <rpm/s>]\n"
            "                                             engine sound of a full-load sweep\n"
+           "                        [--pulses classic|gas-dynamics]\n"
+           "          both sweeps: [--primary-length <m>] fits another exhaust manifold\n"
            "  simcore --sound-blips <file.wav> [--no-overrun-cut] [--overrun-retard <deg>]\n"
            "                        [--overrun-enrichment <fraction>]\n"
            "                                             throttle blips: limiter and overrun\n"

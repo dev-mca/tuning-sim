@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 
 namespace simcore {
 
@@ -38,11 +39,28 @@ double lambdaEfficiency(double lambda, const CombustionParameters& combustion) n
 
 EngineModel::EngineModel(const EngineDefinition& definition, const Table2D* trueVe)
     : definition_(definition), trueVe_(trueVe != nullptr ? *trueVe : definition.tables.ve),
-      displacement_m3_(definition.displacement_m3()) {}
+      displacement_m3_(definition.displacement_m3()),
+      stockPrimaryLength_m_(definition.exhaustGeometry.meanPrimaryLength_m()),
+      primaryLength_m_(stockPrimaryLength_m_) {}
+
+double EngineModel::volumetricEfficiency(double speed_rad_s,
+                                         double manifoldPressure_Pa) const noexcept {
+    // True VE with the fitted header (research.md §7.6a); exactly the table value for stock.
+    const double ve = trueVe_.lookup(speed_rad_s, manifoldPressure_Pa);
+    const std::optional<Table2D>& gain = definition_.tables.headerGain;
+    if (!gain) {
+        return ve;
+    }
+    const double fitted = gain->lookup(speed_rad_s, primaryLength_m_);
+    const double stock = gain->lookup(speed_rad_s, stockPrimaryLength_m_);
+    // Less charge = weaker exhaust pulse = weaker waves.
+    const double load = std::min(manifoldPressure_Pa / constants::kAmbientPressure_Pa, 1.0);
+    return ve * (1.0 + load * (fitted / stock - 1.0));
+}
 
 double EngineModel::airMassPerCycle_kg(double speed_rad_s, double manifoldPressure_Pa,
                                        double manifoldTemperature_K) const noexcept {
-    const double ve = trueVe_.lookup(speed_rad_s, manifoldPressure_Pa);
+    const double ve = volumetricEfficiency(speed_rad_s, manifoldPressure_Pa);
     const double density = airDensity_kg_m3(manifoldPressure_Pa, manifoldTemperature_K);
     return ve * density * displacement_m3_;
 }
@@ -59,7 +77,7 @@ EngineOutputs EngineModel::evaluate(const OperatingPoint& point) const noexcept 
     const double speed = point.speed_rad_s;
     const double cyclesPerSecond = std::max(speed, 0.0) / kRadiansPerCycle;
 
-    const double ve = trueVe_.lookup(speed, point.manifoldPressure_Pa);
+    const double ve = volumetricEfficiency(speed, point.manifoldPressure_Pa);
     const double airPerCycle =
         ve * airDensity_kg_m3(point.manifoldPressure_Pa, point.manifoldTemperature_K) *
         displacement_m3_;

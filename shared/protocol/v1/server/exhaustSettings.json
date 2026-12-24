@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "type": "exhaustSettings",
+  "payload": {
+    "primaryLength_m": 0.55,
+    "pulseModel": "classic",
+    "stockPrimaryLength_m": 0.55,
+    "affectsTorque": true
+  }
+}

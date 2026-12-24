@@ -121,6 +121,8 @@ std::map<std::string, std::string> encodedServerMessages() {
         {"launchSettings", codec().encode({"", "", LaunchSettingsData{{}}})},
         {"boostSettings", codec().encode({"", "", BoostSettingsData{{}}})},
         {"superchargerSettings", codec().encode({"", "", SuperchargerSettingsData{2.2}})},
+        {"exhaustSettings",
+         codec().encode({"", "", ExhaustSettingsData{{0.55, PulseModel::Classic}, 0.55, true}})},
         {"knockSettings", codec().encode({"", "", KnockSettingsData{{}}})},
     };
 }

@@ -33,7 +33,7 @@ SimulationService::SimulationService(const LoadedEngine& engine, ICommandSource&
                                      IStatePublisher& publisher, IAcousticSink* sound,
                                      IEngineSwitch* engineSwitch)
     : commands_(commands), publisher_(publisher), sound_(sound), engineSwitch_(engineSwitch),
-      car_(engine.definition), tables_(engine.tables) {}
+      car_(engine.definition), tables_(engine.tables), exhaust_{car_.engine().primaryLength_m()} {}
 
 void SimulationService::step() {
     while (const std::optional<IncomingCommand> incoming = commands_.poll()) {
@@ -153,6 +153,18 @@ void SimulationService::handle(const IncomingCommand& incoming) {
                        supercharger->setBeltRatio(command.beltRatio);
                        reply(incoming, Ack{});
                        publisher_.send({"", "", SuperchargerSettingsData{command.beltRatio}});
+                   },
+                   [&](const GetExhaustSettings&) { reply(incoming, exhaustSettingsData()); },
+                   [&](const SetExhaustSettings& command) {
+                       if (const std::string error = validateExhaustSettings(command.settings);
+                           !error.empty()) {
+                           reply(incoming, ErrorReply{error});
+                           return;
+                       }
+                       exhaust_ = command.settings;
+                       car_.engine().setPrimaryLength_m(exhaust_.primaryLength_m);
+                       reply(incoming, Ack{});
+                       publisher_.send({"", "", exhaustSettingsData()});
                    },
                    [&](const LoadEngine& command) {
                        if (engineSwitch_ == nullptr) {
@@ -315,6 +327,12 @@ void SimulationService::advance() {
     publish(state.engine, state.drivetrain);
 }
 
+ExhaustSettingsData SimulationService::exhaustSettingsData() {
+    const EngineDefinition& definition = car_.engine().definition();
+    return {exhaust_, definition.exhaustGeometry.meanPrimaryLength_m(),
+            definition.tables.headerGain.has_value()};
+}
+
 void SimulationService::sendProgress(double progress, double rpm) {
     const auto progressSteps = std::lround(kProgressInterval_s / car_.engine().timeStep_s());
     if (++stepsSinceProgress_ >= progressSteps) {
@@ -326,7 +344,7 @@ void SimulationService::sendProgress(double progress, double rpm) {
 void SimulationService::publish(const SimulationState& state, const DrivetrainState& drivetrain) {
     if (sound_ != nullptr) {
         sound_->publish(acousticParams(state, car_.engine().definition(),
-                                       car_.engine().ecu().tune().boost.blowOff));
+                                       car_.engine().ecu().tune().boost.blowOff, exhaust_));
     }
     StateSnapshot snapshot;
     snapshot.time_s = state.time_s;

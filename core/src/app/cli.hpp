@@ -3,7 +3,9 @@
 // Command line of simcore (docs/plan.md iteration 4):
 //   simcore                                  serve the WebSocket API (default)
 //   simcore --engine i6_30_na --sweep 1000 7000 [--rate 300]   dyno sweep as CSV on stdout
-//   simcore --sound-sweep out.wav [--ignition-offset -10]       engine sound of a sweep as WAV
+//   simcore --sound-sweep out.wav [--ignition-offset -10] [--pulses gas-dynamics]
+//                                 engine sound of a sweep as WAV
+// Both sweeps take --primary-length 0.95 (another exhaust manifold, in metres).
 //   simcore --sound-blips out.wav [--no-overrun-cut] [--overrun-retard 35]
 //                                 [--overrun-enrichment 0.1]     throttle blips with overrun
 //   simcore --sound-launch out.wav [--launch-rpm 4000] [--launch-retard 10]   2-step
@@ -12,6 +14,7 @@
 // Options: --engine <id>, --shared <dir>, --port <n>, --no-audio, --version, --help.
 
 #include "domain/ecu/ecu.hpp"
+#include "domain/engine/exhaust_settings.hpp"
 
 #include <optional>
 #include <string>
@@ -49,7 +52,9 @@ struct CliOptions {
     bool audio = true;          // false with --no-audio (CI, tests, machines without sound)
     std::string soundSweepFile; // target of --sound-sweep
     double ignitionOffset_deg = 0.0;
-    std::string soundBlipsFile; // target of --sound-blips
+    std::optional<double> primaryLength_m;       // --primary-length for --sweep and --sound-sweep
+    PulseModel pulseModel = PulseModel::Classic; // --pulses for --sound-sweep
+    std::string soundBlipsFile;                  // target of --sound-blips
     bool overrunFuelCut = true;
     double overrunRetard_deg = 0.0;
     double overrunEnrichment = 0.0;

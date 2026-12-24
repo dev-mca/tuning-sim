@@ -41,12 +41,13 @@ EngineSound::Channel::Channel(const std::vector<float>& mufflerResponse, float s
     : muffler(mufflerResponse), dcBlocker(kDcCutoffHz, sampleRate) {}
 
 EngineSound::EngineSound(const LayoutSpec& layout, float sampleRate, std::uint32_t seed)
-    : sampleRate_(sampleRate), pulses_(layout.cylinders, sampleRate, seed),
+    : sampleRate_(sampleRate), pulses_(layout.cylinders, sampleRate, seed, layout.pulseShapes),
       afterburn_(sampleRate, seed), charger_(sampleRate, seed), exhaust_(layout, sampleRate),
       sources_(layout.cylinders.size(), 0.0F),
       speed_(kMaxSpeedChange_rpm_s, kSpeedSmoothing_s, static_cast<double>(sampleRate)),
       load_(1.0e9, kLoadSmoothing_s, static_cast<double>(sampleRate)),
       brightness_(1.0e9, kBrightnessSmoothing_s, static_cast<double>(sampleRate)),
+      primaryScale_(1.0e9, kPrimaryScaleSmoothing_s, static_cast<double>(sampleRate)),
       channels_{Channel(makeMufflerResponse(sampleRate, seed), sampleRate),
                 Channel(makeMufflerResponse(sampleRate, seed), sampleRate)} {
     reset(0.0, 0.0F);
@@ -60,6 +61,7 @@ void EngineSound::reset(double speed_rpm, float load) noexcept {
     speed_.jumpTo(speed_rpm);
     load_.jumpTo(static_cast<double>(load));
     brightness_.jumpTo(1.0);
+    jumpToPrimaryScale_ = true;
     for (Channel& channel : channels_) {
         channel.muffler.reset();
         channel.tone.reset();
@@ -85,6 +87,11 @@ void EngineSound::render(std::span<float> interleavedStereo, const SoundTarget& 
         std::clamp(static_cast<double>(target.load), 0.0, static_cast<double>(kMaxLoad));
     const double clampedBrightness = std::clamp(static_cast<double>(target.brightness), 0.0, 1.0);
     pulses_.setCycleVariation(std::max(target.cycleVariation, 0.0F));
+    pulses_.setGasDynamicShapes(target.gasDynamicPulses, target.pulseLoad);
+    if (jumpToPrimaryScale_) {
+        primaryScale_.jumpTo(target.primaryScale);
+        jumpToPrimaryScale_ = false;
+    }
     for (std::size_t frame = 0; frame + 1 < interleavedStereo.size(); frame += 2) {
         const double speed = speed_.process(std::max(0.0, target.speed_rpm));
         const auto load = static_cast<float>(load_.process(clampedLoad));
@@ -103,6 +110,7 @@ void EngineSound::render(std::span<float> interleavedStereo, const SoundTarget& 
         const float bang = kBangGain * afterburn_.process();
         // The charger sits on the intake side: neither exhaust pipe nor muffler colour it.
         const float charger = charger_.process(target.charger);
+        exhaust_.setPrimaryScale(primaryScale_.process(target.primaryScale));
         const StereoSample radiated = exhaust_.process(sources_);
         const std::array<float, 2> raw = {radiated.left, radiated.right};
         for (std::size_t channel = 0; channel < 2; ++channel) {

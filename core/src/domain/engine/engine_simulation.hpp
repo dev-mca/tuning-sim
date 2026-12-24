@@ -64,6 +64,9 @@ public:
     [[nodiscard]] const EngineDefinition& definition() const noexcept { return definition_; }
     [[nodiscard]] Ecu& ecu() noexcept { return ecu_; }
     [[nodiscard]] const Ecu& ecu() const noexcept { return ecu_; }
+    /// Fits another exhaust manifold with this mean primary length (research.md §7.6a).
+    void setPrimaryLength_m(double length_m) noexcept { model_.setPrimaryLength_m(length_m); }
+    [[nodiscard]] double primaryLength_m() const noexcept { return model_.primaryLength_m(); }
     /// Null without a belt-driven charger.
     [[nodiscard]] Supercharger* supercharger() noexcept { return supercharger_; }
 

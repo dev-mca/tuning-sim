@@ -23,6 +23,7 @@
 #include <exception>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <string>
 #include <thread>
 #include <utility>
@@ -45,7 +46,8 @@ std::string sharedDirectory(const CliOptions& options) {
 int runSweepToStdout(const CliOptions& options, const LoadedEngine& engine) {
     SweepParameters parameters{options.sweepFrom_rpm, options.sweepTo_rpm};
     parameters.rate_rpm_s = options.sweepRate_rpm_s.value_or(kDefaultSweepRate_rpm_s);
-    const std::vector<SweepSample> samples = runSweep(engine.definition, parameters);
+    const std::vector<SweepSample> samples =
+        runSweep(engine.definition, parameters, std::nullopt, options.primaryLength_m);
     writeSweepCsv(std::cout, samples, engine.definition.displacement_m3(),
                   "engine: " + engine.definition.id + ", full-load sweep, simcore " +
                       std::string(version()));
@@ -62,6 +64,8 @@ int runSoundSweep(const CliOptions& options, const LoadedEngine& engine) {
     sound.sweep = {options.sweepFrom_rpm, std::min(options.sweepTo_rpm, revLimit_rpm)};
     sound.sweep.rate_rpm_s = options.sweepRate_rpm_s.value_or(kDefaultSweepRate_rpm_s);
     sound.ignitionOffset_deg = options.ignitionOffset_deg;
+    sound.primaryLength_m = options.primaryLength_m;
+    sound.pulseModel = options.pulseModel;
     sound.sampleRate = kSampleRate;
     const std::vector<float> samples = renderSweepSound(engine.definition, sound);
     if (!writeWav16(options.soundSweepFile, samples, kStereo, kSampleRate)) {

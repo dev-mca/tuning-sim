@@ -81,6 +81,19 @@ BlowOffType parseBlowOff(const std::string& name) {
     throw std::invalid_argument("blowOff must be atmospheric, recirculating or none");
 }
 
+const char* pulseModelName(PulseModel model) {
+    return model == PulseModel::GasDynamics ? "gasDynamics" : "classic";
+}
+
+PulseModel parsePulseModel(const std::string& name) {
+    for (const PulseModel model : {PulseModel::Classic, PulseModel::GasDynamics}) {
+        if (name == pulseModelName(model)) {
+            return model;
+        }
+    }
+    throw std::invalid_argument("pulseModel must be classic or gasDynamics");
+}
+
 double unchanged(double value) {
     return value;
 }
@@ -195,6 +208,13 @@ Command decodeCommand(const std::string& type, const json& payload,
     }
     if (type == "setSuperchargerSettings") {
         return SetSuperchargerSettings{payload.at("beltRatio").get<double>()};
+    }
+    if (type == "getExhaustSettings") {
+        return GetExhaustSettings{};
+    }
+    if (type == "setExhaustSettings") {
+        return SetExhaustSettings{{payload.at("primaryLength_m").get<double>(),
+                                   parsePulseModel(payload.at("pulseModel").get<std::string>())}};
     }
     if (type == "loadEngine") {
         return LoadEngine{payload.at("id").get<std::string>()};
@@ -411,6 +431,13 @@ std::string ProtocolCodec::encode(const OutgoingMessage& message) const {
             [&](const SuperchargerSettingsData& data) {
                 return envelope("superchargerSettings", message.requestId,
                                 {{"beltRatio", data.beltRatio}});
+            },
+            [&](const ExhaustSettingsData& data) {
+                return envelope("exhaustSettings", message.requestId,
+                                {{"primaryLength_m", data.settings.primaryLength_m},
+                                 {"pulseModel", pulseModelName(data.settings.pulseModel)},
+                                 {"stockPrimaryLength_m", data.stockPrimaryLength_m},
+                                 {"affectsTorque", data.affectsTorque}});
             },
             [&](const EngineChanged&) { return encodeHello(); },
             [&](const RollerResult& result) {

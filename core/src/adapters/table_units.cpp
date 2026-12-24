@@ -39,7 +39,7 @@ double toSi(std::string_view unit, double value) {
     if (unit == "degC") {
         return units::celsiusToKelvin(value);
     }
-    if (unit == "lambda" || unit == "deg BTDC" || unit == "deg") {
+    if (unit == "lambda" || unit == "deg BTDC" || unit == "deg" || unit == "m") {
         return value; // dimensionless / crank angle in degrees by convention
     }
     throw std::invalid_argument("unknown unit '" + std::string(unit) + "'");
@@ -58,7 +58,7 @@ double fromSi(std::string_view unit, double value) {
     if (unit == "degC") {
         return roundToAxisDecimals(units::kelvinToCelsius(value));
     }
-    if (unit == "lambda" || unit == "deg BTDC" || unit == "deg") {
+    if (unit == "lambda" || unit == "deg BTDC" || unit == "deg" || unit == "m") {
         return value;
     }
     throw std::invalid_argument("unknown unit '" + std::string(unit) + "'");

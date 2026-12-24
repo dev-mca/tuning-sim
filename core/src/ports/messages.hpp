@@ -7,6 +7,7 @@
 #include "domain/dyno/roller.hpp"
 #include "domain/ecu/ecu.hpp"
 #include "domain/ecu/table.hpp"
+#include "domain/engine/exhaust_settings.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -87,17 +88,22 @@ struct GetSuperchargerSettings {};
 struct SetSuperchargerSettings {
     double beltRatio;
 };
+struct GetExhaustSettings {};
+/// Fits another exhaust manifold and selects the pulse model of the sound.
+struct SetExhaustSettings {
+    ExhaustSettings settings;
+};
 /// Replaces the running engine; answered once the new one runs, followed by a new `hello`.
 struct LoadEngine {
     std::string engineId;
 };
 
-using Command =
-    std::variant<SetPedal, StartSweep, StopSweep, GetTable, SetTableCells, SetAudio,
-                 GetOverrunSettings, SetOverrunSettings, GetLaunchSettings, SetLaunchSettings,
-                 SetLaunchSwitch, Shift, SetClutch, StartRollerRun, SetBrake, GetBoostSettings,
-                 SetBoostSettings, GetKnockSettings, SetKnockSettings, LoadEngine,
-                 GetSuperchargerSettings, SetSuperchargerSettings>;
+using Command = std::variant<SetPedal, StartSweep, StopSweep, GetTable, SetTableCells, SetAudio,
+                             GetOverrunSettings, SetOverrunSettings, GetLaunchSettings,
+                             SetLaunchSettings, SetLaunchSwitch, Shift, SetClutch, StartRollerRun,
+                             SetBrake, GetBoostSettings, SetBoostSettings, GetKnockSettings,
+                             SetKnockSettings, LoadEngine, GetSuperchargerSettings,
+                             SetSuperchargerSettings, GetExhaustSettings, SetExhaustSettings>;
 
 struct IncomingCommand {
     std::string clientId;
@@ -147,13 +153,18 @@ struct KnockSettingsData {
 struct SuperchargerSettingsData {
     double beltRatio;
 };
+struct ExhaustSettingsData {
+    ExhaustSettings settings;
+    double stockPrimaryLength_m;
+    bool affectsTorque; // false with a turbo: the turbine damps the waves, only the sound changes
+};
 /// Another engine runs now; sent to all clients as `hello`.
 struct EngineChanged {};
 
 using OutgoingPayload =
     std::variant<Ack, ErrorReply, TableData, DynoProgress, DynoResult, OverrunSettingsData,
                  LaunchSettingsData, RollerResult, BoostSettingsData, KnockSettingsData,
-                 EngineChanged, SuperchargerSettingsData>;
+                 EngineChanged, SuperchargerSettingsData, ExhaustSettingsData>;
 
 struct OutgoingMessage {
     std::string clientId; // empty = broadcast to all clients

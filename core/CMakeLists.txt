@@ -46,6 +46,7 @@ add_library(simcore_lib STATIC
   src/domain/ecu/table.cpp
   src/domain/ecu/ecu.cpp
   src/domain/boost/supercharger.cpp
+  src/domain/engine/exhaust_settings.cpp
   src/domain/boost/turbocharger.cpp
   src/domain/engine/intake.cpp
   src/domain/engine/knock.cpp
