@@ -16,7 +16,11 @@ from tuning_lab.constants import (
     RADIANS_PER_CYCLE_4_STROKE,
 )
 from tuning_lab.engine_definition import CombustionParameters, EngineDefinition
+from tuning_lab.knock import NO_COMBUSTION_EXCESS_DEG, knock_limit_deg, knock_torque_factor
 from tuning_lab.table import Table2D
+
+DEFAULT_OCTANE_RON = 95.0
+"""Premium unleaded, what the engines are designed for."""
 
 
 @dataclass(frozen=True)
@@ -32,6 +36,13 @@ class OperatingPoint:
     spark_cut: bool = False
     """True while the ECU cuts the spark but keeps injecting (2-step, research.md §3.4): the
     mixture leaves the cylinder unburnt and can afterburn in the exhaust (§2.10a)."""
+    turbine_pressure_rise_pa: float = 0.0
+    """Extra back pressure p3 - p4 in front of the turbine (research.md §5.2); 0 without turbo."""
+    charger_torque_nm: float = 0.0
+    """Crank torque that drives a belt-driven supercharger (research.md §5.5)."""
+    octane_ron: float = DEFAULT_OCTANE_RON
+    knock_index: float = 0.0
+    """Knock of the running combustion (KnockDetector), 0 = none."""
 
 
 @dataclass(frozen=True)
@@ -58,6 +69,8 @@ class EngineOutputs:
     """Share of the burned fuel still burning at EVO (research.md §2.10a); 1 with spark cut."""
     afterburn_temperature_rise_k: float
     """Extra heat for the catalyst from fuel burning in the exhaust (research.md §2.10a)."""
+    knock_excess_deg: float
+    """Ignition advance beyond the knock limit (research.md §4.3); negative = margin left."""
 
 
 def air_density_kg_m3(pressure_pa: float, temperature_k: float) -> float:
@@ -158,6 +171,19 @@ class EngineModel:
 
         # §2.6: W_i = m_fuel,burned * H_u * eta_i ; T_i = W_i / (4 pi)
         fuel_energy_per_cycle = fuel_burned * LOWER_HEATING_VALUE_GASOLINE_J_KG
+        # §4.3: how far the ignition is beyond the knock limit; ongoing knock costs torque.
+        knock_excess_deg = NO_COMBUSTION_EXCESS_DEG
+        if fuel_burned > 0.0:
+            knock_excess_deg = point.ignition_deg - knock_limit_deg(
+                speed,
+                point.manifold_pressure_pa,
+                point.manifold_temperature_k,
+                lambda_actual,
+                mbt_deg,
+                point.octane_ron,
+                definition.knock,
+            )
+        eta_indicated = eta_indicated * knock_torque_factor(point.knock_index, definition.knock)
         indicated_torque = fuel_energy_per_cycle * eta_indicated / RADIANS_PER_CYCLE_4_STROKE
 
         # §2.8: friction from fmep correlation; pumping from p_exh - p_m.
@@ -167,6 +193,7 @@ class EngineModel:
         exhaust_pressure = (
             AMBIENT_PRESSURE_PA
             + definition.exhaust_backpressure_coefficient * exhaust_flow * exhaust_flow
+            + point.turbine_pressure_rise_pa
         )
         friction_torque = mean_effective_pressure_to_torque_nm(
             definition.friction.fmep_pa(speed), self._displacement_m3
@@ -175,7 +202,7 @@ class EngineModel:
             exhaust_pressure - point.manifold_pressure_pa, self._displacement_m3
         )
         # §2.9: T_e = T_i - T_f - T_p - T_aux
-        accessory_torque = definition.accessory_torque_nm
+        accessory_torque = definition.accessory_torque_nm + point.charger_torque_nm
         brake_torque = indicated_torque - friction_torque - pumping_torque - accessory_torque
 
         # §2.10: energy not turned into work or lost to cooling leaves with the exhaust.
@@ -241,4 +268,5 @@ class EngineModel:
             exhaust_temperature_k=exhaust_temperature,
             late_combustion_fraction=late_fraction,
             afterburn_temperature_rise_k=afterburn_rise,
+            knock_excess_deg=knock_excess_deg,
         )

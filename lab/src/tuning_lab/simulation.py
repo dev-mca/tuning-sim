@@ -7,6 +7,7 @@ docs/plan.md §2.3 and research.md §9: fixed time step (1 ms), deterministic.
 
 from dataclasses import dataclass
 
+from tuning_lab.charging import ChargingState, Turbocharger
 from tuning_lab.constants import AMBIENT_PRESSURE_PA, AMBIENT_TEMPERATURE_K
 from tuning_lab.ecu import Ecu, EcuCommand, Tune
 from tuning_lab.engine_definition import EngineDefinition
@@ -15,6 +16,7 @@ from tuning_lab.intake import (
     orifice_mass_flow_kg_s,
     throttle_area_m2,
 )
+from tuning_lab.knock import KnockDetector
 from tuning_lab.mvm import EngineModel, EngineOutputs, OperatingPoint
 from tuning_lab.table import Table2D
 
@@ -39,6 +41,10 @@ class SimulationState:
     command: EcuCommand
     engine: EngineOutputs
     catalyst_temperature_k: float
+    manifold_temperature_k: float = AMBIENT_TEMPERATURE_K
+    knock_index: float = 0.0
+    charging: ChargingState | None = None
+    """None for naturally aspirated engines."""
 
 
 class EngineSimulation:
@@ -59,7 +65,14 @@ class EngineSimulation:
             definition.rev_limit_rad_s,
             definition.rev_limit_hysteresis_rad_s,
             definition.overrun_cut,
+            time_step_s,
         )
+        self._charger = (
+            Turbocharger(definition.charging, self._ecu.tune.boost.blow_off)
+            if definition.charging is not None
+            else None
+        )
+        self._knock = KnockDetector(definition.knock)
         self._time_step_s = time_step_s
         self._time_s = 0.0
         self._speed_rad_s = (
@@ -98,10 +111,22 @@ class EngineSimulation:
         so a step can be split: prepare(throttle), then finish(load_torque_nm).
         """
         dt = self._time_step_s
+        charger = self._charger
+        upstream_pressure = AMBIENT_PRESSURE_PA
+        if charger is not None:
+            upstream_pressure = charger.boost_pressure_pa
+            self._manifold_temperature_k = charger.charge_temperature_k
         command = self._ecu.update(
-            self._speed_rad_s, self._manifold_pressure_pa, self._manifold_temperature_k, throttle
+            self._speed_rad_s,
+            self._manifold_pressure_pa,
+            self._manifold_temperature_k,
+            throttle,
+            upstream_pressure,
         )
+        if charger is not None:
+            charger.update_valves(command.wastegate_duty, self._manifold_pressure_pa, dt)
         self._integrate_manifold(throttle, dt)
+        turbine_rise = charger.turbine_pressure_rise_pa if charger is not None else 0.0
         outputs = self._model.evaluate(
             OperatingPoint(
                 speed_rad_s=self._speed_rad_s,
@@ -110,8 +135,21 @@ class EngineSimulation:
                 fuel_mass_per_cycle_kg=command.fuel_mass_per_cycle_kg,
                 ignition_deg=command.ignition_deg,
                 spark_cut=command.spark_cut,
+                turbine_pressure_rise_pa=turbine_rise,
+                octane_ron=self._ecu.tune.knock.octane_ron,
+                knock_index=self._knock.index,
             )
         )
+        self._knock.update(outputs.knock_excess_deg, dt)
+        self._ecu.observe_knock(self._knock.index)
+        if charger is not None:
+            charger.update_shaft(
+                outputs.air_mass_flow_kg_s + outputs.fuel_mass_flow_kg_s,
+                outputs.exhaust_temperature_k,
+                outputs.afterburn_temperature_rise_k,
+                outputs.exhaust_pressure_pa - turbine_rise,
+                dt,
+            )
         self._pending = (throttle, command, outputs)
         return outputs
 
@@ -136,6 +174,9 @@ class EngineSimulation:
             command=command,
             engine=outputs,
             catalyst_temperature_k=self._catalyst_temperature_k,
+            manifold_temperature_k=self._manifold_temperature_k,
+            knock_index=self._knock.index,
+            charging=self._charger.state() if self._charger is not None else None,
         )
 
     def set_speed_rad_s(self, speed_rad_s: float) -> None:
@@ -160,12 +201,17 @@ class EngineSimulation:
         area = throttle_area_m2(throttle, intake)
         sub_dt = dt / MANIFOLD_SUBSTEPS
         pressure = self._manifold_pressure_pa
+        charger = self._charger
+        upstream_pressure, upstream_temperature = AMBIENT_PRESSURE_PA, AMBIENT_TEMPERATURE_K
         for _ in range(MANIFOLD_SUBSTEPS):
+            if charger is not None:
+                upstream_pressure = charger.boost_pressure_pa
+                upstream_temperature = charger.charge_temperature_k
             throttle_flow = orifice_mass_flow_kg_s(
                 area,
                 intake.throttle_discharge_coefficient,
-                AMBIENT_PRESSURE_PA,
-                AMBIENT_TEMPERATURE_K,
+                upstream_pressure,
+                upstream_temperature,
                 pressure,
             )
             cylinder_flow = self._model.air_mass_flow_kg_s(
@@ -178,4 +224,6 @@ class EngineSimulation:
                 intake.manifold_volume_m3,
             )
             pressure = max(MIN_MANIFOLD_PRESSURE_PA, pressure + sub_dt * derivative)
+            if charger is not None:
+                charger.integrate_air_path(throttle_flow, sub_dt)
         self._manifold_pressure_pa = pressure

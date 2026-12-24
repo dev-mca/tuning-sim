@@ -8,6 +8,12 @@ GAS_CONSTANT_AIR_J_KG_K = 287.05
 GAMMA_AIR = 1.40
 """Isentropic exponent of air."""
 
+GAMMA_EXHAUST = 1.33
+"""Isentropic exponent of exhaust gas (research.md §0: 1.30-1.35)."""
+
+CP_AIR_J_KG_K = 1005.0
+"""Specific heat capacity of air at constant pressure [J/(kg K)] (research.md §0)."""
+
 CP_EXHAUST_J_KG_K = 1150.0
 """Specific heat capacity of exhaust gas at constant pressure [J/(kg K)], approximate."""
 
@@ -21,7 +27,7 @@ AMBIENT_PRESSURE_PA = 101_325.0
 """Standard ambient pressure [Pa]."""
 
 AMBIENT_TEMPERATURE_K = 298.15
-"""Ambient (and, for now, intake manifold) temperature [K], 25 degC."""
+"""Ambient (and, without charging, intake manifold) temperature [K], 25 degC."""
 
 RADIANS_PER_CYCLE_4_STROKE = 4.0 * math.pi
 """One four-stroke cycle takes two revolutions = 4 pi rad (research.md §1.1)."""

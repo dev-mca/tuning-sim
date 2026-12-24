@@ -26,6 +26,8 @@ _TO_SI: dict[str, Callable[[float], float]] = {
     "kPa": units.kpa_to_pa,  # pressure -> Pa
     "%": lambda value: value / 100.0,  # percent -> fraction
     "lambda": lambda value: value,  # dimensionless
+    "degC": units.celsius_to_kelvin,  # intake air temperature axis
+    "deg": lambda value: value,  # ignition correction in crank degrees
     "deg BTDC": lambda value: value,  # crank angle stays in degrees (see module docstring)
 }
 
