@@ -84,7 +84,9 @@ TEST_CASE("full-load sweeps match the Python golden files") {
     };
     // Same parameters as I6_30_NA_SWEEP and CHARGED_SWEEPS in lab/src/tuning_lab/golden.py.
     for (const Sweep& sweep :
-         {Sweep{"i6_30_na", 7000.0}, Sweep{"i6_30_turbo", 6900.0}, Sweep{"i4_20_turbo", 6700.0}}) {
+         {Sweep{"i6_30_na", 7000.0}, Sweep{"i6_30_turbo", 6900.0}, Sweep{"i4_20_turbo", 6700.0},
+          Sweep{"i6_30_roots", 6900.0}, Sweep{"i6_30_centrifugal", 6900.0},
+          Sweep{"v8_62_supercharged", 6400.0}}) {
         CAPTURE(sweep.engineId);
         const Csv golden = readCsv(test::sharedDir() + "/golden/" + sweep.engineId + "_sweep.csv");
         const std::vector<std::string> columns(kSweepCsvColumns.begin(), kSweepCsvColumns.end());
@@ -143,6 +145,56 @@ TEST_CASE("boost transient with knock and surge matches the Python golden file (
                   units::radSToRpm(c.shaftSpeed_rad_s), c.compressorFlow_kg_s,
                   s.command.wastegateDuty, c.wastegateOpening, c.surging ? 1.0 : 0.0, s.knockIndex,
                   s.command.knockRetard_deg, s.engine.brakeTorque_Nm});
+        ++row;
+    }
+    CHECK(row == golden.rows.size());
+}
+
+TEST_CASE("supercharger transient with a pulley change matches the Python golden file (§5.5)") {
+    const Csv golden = readCsv(test::sharedDir() + "/golden/v8_62_supercharged_boost.csv");
+    const std::vector<std::string> columns = {"time_s",
+                                              "speed_rpm",
+                                              "map_kPa",
+                                              "boost_kPaAbs",
+                                              "chargeTemperature_degC",
+                                              "superchargerSpeed_rpm",
+                                              "superchargerFlow_kg_s",
+                                              "bypassOpening",
+                                              "driveTorque_Nm",
+                                              "engineTorque_Nm"};
+    REQUIRE(golden.header == columns);
+    // Same scenario as SUPERCHARGER_* in lab/src/tuning_lab/golden.py.
+    const EngineDefinition engine = test::loadEngine("v8_62_supercharged").definition;
+    const double setpoint = units::rpmToRadS(3000.0);
+    EngineSimulation simulation(engine, std::nullopt, nullptr, setpoint);
+    REQUIRE(simulation.supercharger() != nullptr);
+    SpeedController controller(engine.inertia_kgm2);
+    constexpr int kSteps = 4000;
+    constexpr int kSampleSteps = 20;
+    constexpr int kPulleyStep = 2000;
+    double load = 0.0;
+    std::size_t row = 0;
+    for (int step = 0; step < kSteps; ++step) {
+        if (step == kPulleyStep) {
+            simulation.supercharger()->setBeltRatio(2.6);
+        }
+        const double time_s = step * simulation.timeStep_s();
+        const bool full = (time_s >= 0.5 && time_s < 1.5) || (time_s >= 2.5 && time_s < 3.5);
+        const SimulationState state = simulation.step(full ? 1.0 : 0.05, load);
+        load = controller.update(state.speed_rad_s, setpoint, simulation.timeStep_s());
+        if ((step + 1) % kSampleSteps != 0) {
+            continue;
+        }
+        REQUIRE(row < golden.rows.size());
+        REQUIRE(state.supercharger.has_value());
+        const SuperchargerState& charger = *state.supercharger;
+        checkRow(golden, row, columns,
+                 {state.time_s, units::radSToRpm(state.speed_rad_s),
+                  units::paToKpa(state.manifoldPressure_Pa),
+                  units::paToKpa(charger.boostPressure_Pa),
+                  units::kelvinToCelsius(charger.chargeTemperature_K),
+                  units::radSToRpm(charger.speed_rad_s), charger.flow_kg_s, charger.bypassOpening,
+                  charger.driveTorque_Nm, state.engine.brakeTorque_Nm});
         ++row;
     }
     CHECK(row == golden.rows.size());

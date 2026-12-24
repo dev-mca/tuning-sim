@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "type": "superchargerSettings",
+  "payload": {
+    "beltRatio": 2.2
+  }
+}

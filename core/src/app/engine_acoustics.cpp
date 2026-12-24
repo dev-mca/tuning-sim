@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <numbers>
 
 namespace simcore {
 
@@ -72,11 +73,25 @@ acoustic::AcousticParams acousticParams(const SimulationState& state,
     if (state.charging) {
         const ChargingState& charging = *state.charging;
         params.turbo = true;
-        params.turboSpeed_rad_s = charging.shaftSpeed_rad_s;
+        params.compressorSpeed_rad_s = charging.shaftSpeed_rad_s;
         params.compressorPressureRatio = charging.compressorPressureRatio;
         params.compressorFlow_kg_s = charging.compressorFlow_kg_s;
         params.blowOffFlow_kg_s = charging.blowOffFlow_kg_s;
         params.blowOffToAtmosphere = blowOff == BlowOffType::Atmospheric;
+    }
+    if (state.supercharger && definition.supercharger) {
+        const SuperchargerState& supercharger = *state.supercharger;
+        params.supercharged = true;
+        if (const auto& blower = definition.supercharger->displacement) {
+            // Two rotors with z lobes deliver 2 z pulses per turn (research.md §6.6).
+            params.blowerPulse_Hz =
+                2.0 * blower->lobesPerRotor * supercharger.speed_rad_s / (2.0 * std::numbers::pi);
+            params.blowerPressureRatio = supercharger.pressureRatio;
+        } else {
+            params.compressorSpeed_rad_s = supercharger.speed_rad_s;
+            params.compressorPressureRatio = supercharger.pressureRatio;
+            params.compressorFlow_kg_s = supercharger.flow_kg_s;
+        }
     }
     return params;
 }

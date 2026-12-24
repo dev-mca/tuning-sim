@@ -4,6 +4,7 @@
 // Port of lab charging_parameters.py; the model is in domain/boost/turbocharger.
 
 #include <numbers>
+#include <optional>
 
 namespace simcore {
 
@@ -55,6 +56,38 @@ struct ChargingParameters {
     double blowOffOpening_Pa; // pressure difference charge pipe - manifold
     double blowOffClosingGauge_Pa;
     double blowOffLag_s;
+};
+
+enum class SuperchargerType { Roots, Screw, Centrifugal };
+
+/// Roots or twin-screw blower (research.md §5.5).
+struct DisplacementParameters {
+    double volumePerRevolution_m3;
+    double volumetricEfficiency; // filled share of the swept volume without pressure rise
+    double leakage_kg_sPa;       // flow back through the rotor gaps per pascal of pressure rise
+    double isentropicEfficiency; // 0.5-0.6 Roots (no internal compression), 0.65-0.75 screw
+    int lobesPerRotor;           // only for the sound: two rotors give 2 z pulses per turn
+};
+
+struct SuperchargerParameters {
+    SuperchargerType type;
+    std::optional<DisplacementParameters> displacement; // set for Roots and Screw
+    std::optional<CompressorParameters> compressor;     // set for Centrifugal
+    double beltRatio;         // stock pulley: input shaft speed / crank speed
+    double internalGearRatio; // rotor speed / input shaft speed (step-up gear, otherwise 1)
+    double driveEfficiency;
+    double dragTorque_Nm; // crank torque that belt and bearings always cost
+    double chargeVolume_m3;
+    double ductArea_m2;
+    double ductLength_m;
+    double intercoolerEffectiveness;
+    double intercoolerLossCoefficient;
+    double chargeTemperatureLag_s;
+    double bypassArea_m2;
+    double bypassDischargeCoefficient;
+    double bypassOpening_Pa; // pressure drop across the throttle that starts to open the valve
+    double bypassSpan_Pa;
+    double bypassLag_s;
 };
 
 } // namespace simcore

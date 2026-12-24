@@ -138,7 +138,9 @@ struct EngineDefinition {
     AfterburnParameters afterburn;
     DrivetrainParameters drivetrain;
     KnockParameters knock;
-    std::optional<ChargingParameters> charging; // empty = naturally aspirated
+    // At most one of the two; both empty = naturally aspirated.
+    std::optional<ChargingParameters> charging; // turbocharger
+    std::optional<SuperchargerParameters> supercharger;
 
     /// V_d = z pi/4 B^2 S (research.md §1.4).
     [[nodiscard]] double displacement_m3() const noexcept {

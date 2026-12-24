@@ -20,9 +20,17 @@ EngineSimulation::EngineSimulation(const EngineDefinition& definition, std::opti
       manifoldPressure_Pa_(constants::kAmbientPressure_Pa),
       manifoldTemperature_K_(constants::kAmbientTemperature_K),
       catalystTemperature_K_(definition.afterburn.catalystInitial_K),
-      charger_(definition.charging ? std::optional<Turbocharger>(*definition.charging)
-                                   : std::nullopt),
-      knock_(definition.knock.scale_deg) {}
+      knock_(definition.knock.scale_deg) {
+    if (definition.charging) {
+        auto turbocharger = std::make_unique<Turbocharger>(*definition.charging);
+        turbocharger_ = turbocharger.get();
+        charger_ = std::move(turbocharger);
+    } else if (definition.supercharger) {
+        auto supercharger = std::make_unique<Supercharger>(*definition.supercharger);
+        supercharger_ = supercharger.get();
+        charger_ = std::move(supercharger);
+    }
+}
 
 SimulationState EngineSimulation::step(double throttle, double loadTorque_Nm) noexcept {
     static_cast<void>(prepare(throttle));
@@ -41,14 +49,15 @@ const EngineOutputs& EngineSimulation::prepare(double throttle) noexcept {
                                   throttle, upstreamPressure);
     if (charger_) {
         charger_->updateValves(pendingCommand_.wastegateDuty, ecu_.tune().boost.blowOff,
-                               manifoldPressure_Pa_, dt);
+                               manifoldPressure_Pa_, speed_rad_s_, dt);
     }
     integrateManifold(throttle, dt);
     const double turbineRise = charger_ ? charger_->turbinePressureRise_Pa() : 0.0;
-    pendingOutputs_ = model_.evaluate(
-        {speed_rad_s_, manifoldPressure_Pa_, manifoldTemperature_K_,
-         pendingCommand_.fuelMassPerCycle_kg, pendingCommand_.ignition_deg,
-         pendingCommand_.sparkCut, turbineRise, 0.0, ecu_.tune().knock.octane_RON, knock_.index()});
+    pendingOutputs_ = model_.evaluate({speed_rad_s_, manifoldPressure_Pa_, manifoldTemperature_K_,
+                                       pendingCommand_.fuelMassPerCycle_kg,
+                                       pendingCommand_.ignition_deg, pendingCommand_.sparkCut,
+                                       turbineRise, charger_ ? charger_->driveTorque_Nm() : 0.0,
+                                       ecu_.tune().knock.octane_RON, knock_.index()});
     knock_.update(pendingOutputs_.knockExcess_deg, dt);
     ecu_.observeKnock(knock_.index());
     if (charger_) {
@@ -78,7 +87,8 @@ SimulationState EngineSimulation::finish(double loadTorque_Nm) noexcept {
             catalystTemperature_K_,
             manifoldTemperature_K_,
             knock_.index(),
-            charger_ ? std::optional<ChargingState>(charger_->state()) : std::nullopt};
+            turbocharger_ ? std::optional(turbocharger_->state()) : std::nullopt,
+            supercharger_ ? std::optional(supercharger_->state()) : std::nullopt};
 }
 
 void EngineSimulation::updateCatalyst(const EngineOutputs& outputs, double dt) noexcept {

@@ -42,7 +42,7 @@ AcousticParams onBoost(double turbo_rpm) {
     params.speed_rad_s = 400.0;
     params.chargeRatio = 1.6;
     params.turbo = true;
-    params.turboSpeed_rad_s = turbo_rpm * 2.0 * std::numbers::pi / 60.0;
+    params.compressorSpeed_rad_s = turbo_rpm * 2.0 * std::numbers::pi / 60.0;
     params.compressorPressureRatio = 1.8;
     params.compressorFlow_kg_s = 0.15;
     return params;

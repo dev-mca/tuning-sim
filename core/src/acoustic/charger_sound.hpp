@@ -1,8 +1,9 @@
 #pragma once
 
-// Sounds of the charging system (research.md §6.6): turbo whistle, blow-off valve and
-// compressor surge. All levels and frequencies come from the simulated charger, so a longer
-// spool-up whistles longer and surge flutters at the rate the air path really oscillates.
+// Sounds of the charging system (research.md §6.6): turbo whistle, blow-off valve,
+// compressor surge and supercharger whine. All levels and frequencies come from the simulated
+// charger, so a longer spool-up whistles longer and surge flutters at the rate the air path really
+// oscillates.
 //
 // Real-time safe: no allocation, deterministic random.
 
@@ -19,6 +20,8 @@ struct ChargerTarget {
     float whistleLevel = 0.0F;
     float blowOffLevel = 0.0F;
     float surgeLevel = 0.0F;
+    double whineFrequency_Hz = 0.0; // Roots or screw blower
+    float whineLevel = 0.0F;
 };
 
 class ChargerSound {
@@ -42,6 +45,9 @@ public:
     static constexpr float kSurgeLow_Hz = 250.0F;
     static constexpr float kSurgeHigh_Hz = 1800.0F;
     static constexpr float kWhistleGain = 0.0035F;
+    static constexpr float kWhineGain = 0.03F;
+    /// Overtones of the whine; the delivery pulses of the rotors are saw-tooth like.
+    static constexpr int kWhineHarmonics = 5;
     static constexpr float kWhistleNoiseGain = 0.007F;
     static constexpr float kBlowOffGain = 0.05F;
     static constexpr float kSurgeGain = 0.12F;
@@ -65,6 +71,7 @@ private:
         float process(float noise) noexcept;
     };
 
+    [[nodiscard]] float whineTone(double frequency_Hz) noexcept;
     [[nodiscard]] float coefficient(double time_s) const noexcept;
 
     float sampleRate_;
@@ -73,6 +80,9 @@ private:
     Envelope whistle_;
     Envelope blowOff_;
     Envelope surge_;
+    Envelope whine_;
+    double whineFrequency_Hz_ = 0.0;
+    double whinePhase_ = 0.0; // delivery pulses, 0..1
     double frequency_Hz_ = 0.0;
     double phase_ = 0.0; // revolutions of the whistle tone, 0..1
     NoiseBand whistleNoise_;

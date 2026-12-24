@@ -28,7 +28,8 @@ using nlohmann::json;
 
 namespace {
 
-constexpr int kTestPort = 47891; // not the default, so a running simcore does not interfere
+constexpr int kTestPort = 47891;       // not the default, so a running simcore does not interfere
+constexpr int kOriginTestPort = 47892; // own port: ctest runs test cases in parallel
 constexpr auto kTimeout = std::chrono::seconds(5);
 
 class TestClient {
@@ -189,17 +190,17 @@ TEST_CASE("foreign web page origins are refused, the UI origin connects") {
     const LoadedEngine& engine = test::referenceEngine();
     auto bus = std::make_unique<MessageBus>();
     const auto codec = std::make_shared<const ProtocolCodec>(engine);
-    WebSocketServer server(*bus, codec, kTestPort);
+    WebSocketServer server(*bus, codec, kOriginTestPort);
     REQUIRE(server.start().empty());
 
     {
-        TestClient foreign(kTestPort, "https://evil.example");
+        TestClient foreign(kOriginTestPort, "https://evil.example");
         CHECK(foreign.waitForClose() == kPolicyViolation);
         CHECK(foreign.messageCount() == 0); // no hello, no state
         CHECK(server.clientCount() == 0);
     }
     {
-        TestClient ui(kTestPort, "http://localhost:5173");
+        TestClient ui(kOriginTestPort, "http://localhost:5173");
         CHECK_FALSE(ui.waitFor([](const json& m) { return hasType(m, "hello"); }).is_null());
         CHECK(server.clientCount() == 1);
     }

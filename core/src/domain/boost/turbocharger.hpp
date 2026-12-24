@@ -10,7 +10,7 @@
 // valve, the flow collapses, reverses and recovers again and again. Compressor surge comes out
 // of the equations, it is not scripted.
 
-#include "domain/boost/charging_parameters.hpp"
+#include "domain/boost/charger.hpp"
 #include "domain/common/constants.hpp"
 
 namespace simcore {
@@ -63,22 +63,27 @@ struct ChargingState {
 };
 
 /// Dynamic state of the charging system; stepped by EngineSimulation.
-class Turbocharger {
+class Turbocharger final : public Charger {
 public:
     explicit Turbocharger(const ChargingParameters& parameters) noexcept;
 
     /// Wastegate actuator and blow-off valve (research.md §5.4), once per time step.
     void updateValves(double wastegateDuty, BlowOffType blowOff, double manifoldPressure_Pa,
-                      double dt) noexcept;
+                      double engineSpeed_rad_s, double dt) noexcept override;
     /// One substep: compressor duct flow and pressure of the charge volume.
-    void integrateAirPath(double throttleFlow_kg_s, double subDt) noexcept;
+    void integrateAirPath(double throttleFlow_kg_s, double subDt) noexcept override;
     /// Turbine, shaft speed (§5.2, §5.3) and charge temperature after the intercooler.
     void updateShaft(double exhaustFlow_kg_s, double exhaustTemperature_K, double afterburnRise_K,
-                     double outletPressure_Pa, double dt) noexcept;
+                     double outletPressure_Pa, double dt) noexcept override;
 
-    [[nodiscard]] double boostPressure_Pa() const noexcept { return boostPressure_Pa_; }
-    [[nodiscard]] double chargeTemperature_K() const noexcept { return chargeTemperature_K_; }
-    [[nodiscard]] double turbinePressureRise_Pa() const noexcept { return turbinePressureRise_Pa_; }
+    [[nodiscard]] double boostPressure_Pa() const noexcept override { return boostPressure_Pa_; }
+    [[nodiscard]] double chargeTemperature_K() const noexcept override {
+        return chargeTemperature_K_;
+    }
+    [[nodiscard]] double turbinePressureRise_Pa() const noexcept override {
+        return turbinePressureRise_Pa_;
+    }
+    [[nodiscard]] double driveTorque_Nm() const noexcept override { return 0.0; }
     [[nodiscard]] ChargingState state() const noexcept;
 
 private:

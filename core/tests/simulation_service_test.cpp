@@ -382,3 +382,37 @@ TEST_CASE("a roller run beyond the limiter of a lower revving engine still ends"
     }
     CHECK(bus.count<RollerResult>() == 1);
 }
+
+TEST_CASE("the supercharger pulley is validated, applied and broadcast") {
+    FakeBus bus;
+    SimulationService service(test::loadEngine("v8_62_supercharged"), bus, bus);
+    bus.push(GetSuperchargerSettings{});
+    bus.push(SetSuperchargerSettings{9.0});
+    bus.push(SetSuperchargerSettings{2.6});
+    service.step();
+    CHECK(bus.count<ErrorReply>() == 1);
+    CHECK(bus.count<Ack>() == 1);
+    CHECK(bus.count<SuperchargerSettingsData>() == 2); // reply and broadcast
+
+    bus.push(SetPedal{1.0});
+    bus.push(StartSweep{{3000.0, 3500.0, 500.0, 1.0, 100.0}});
+    for (int i = 0; i < 1500; ++i) {
+        service.step();
+    }
+    const StateSnapshot& state = bus.lastState;
+    CHECK(state.boostPressure_Pa.value_or(0.0) > 4.0e4);
+    CHECK(units::radSToRpm(state.superchargerSpeed_rad_s.value_or(0.0)) ==
+          doctest::Approx(2.6 * units::radSToRpm(state.speed_rad_s)).epsilon(0.02));
+    CHECK(state.superchargerPower_W.value_or(0.0) > 1.0e4);
+    CHECK_FALSE(state.boostTarget_Pa.has_value());
+    CHECK_FALSE(state.turboSpeed_rad_s.has_value());
+}
+
+TEST_CASE("engines without a supercharger refuse its settings") {
+    FakeBus bus;
+    SimulationService service(test::loadEngine("i6_30_turbo"), bus, bus);
+    bus.push(GetSuperchargerSettings{});
+    bus.push(SetSuperchargerSettings{2.0});
+    service.step();
+    CHECK(bus.count<ErrorReply>() == 2);
+}
