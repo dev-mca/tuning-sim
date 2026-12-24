@@ -17,7 +17,7 @@ use tuning_sim_shell::sidecar::{self, ShutdownOutcome, Sidecar};
 
 const MAIN_WINDOW: &str = "main";
 /// Name in bundle.externalBin (tauri.conf.json), without the target-triple suffix.
-const SIMCORE_BINARY: &str = "simcore";
+const SIMCORE_BINARY: &str = "tuning-sim-simcore";
 /// Folder with engines/ and tables/, copied by bundle.resources.
 const SHARED_RESOURCE_DIR: &str = "shared";
 /// simcore normally stops within milliseconds after SIGTERM (it joins three threads).
@@ -31,13 +31,21 @@ const EXIT_INVALID_CONFIG: i32 = 2;
 struct SimcoreState(Mutex<Option<Sidecar>>);
 
 fn main() {
-    let config = ShellConfig::from_env().unwrap_or_else(|error| {
+    let mut config = ShellConfig::from_env().unwrap_or_else(|error| {
         eprintln!("tuning-sim: {error}");
         std::process::exit(EXIT_INVALID_CONFIG);
     });
+    if let Err(error) = config.avoid_busy_port(probe::is_port_in_use) {
+        eprintln!("tuning-sim: cannot find a free port: {error}");
+        std::process::exit(EXIT_STARTUP_FAILED);
+    }
+    let address_plugin = tauri::plugin::Builder::<tauri::Wry>::new("simcore-address")
+        .js_init_script(config.ui_init_script())
+        .build();
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(address_plugin)
         .manage(SimcoreState::default())
         .setup(move |app| {
             // Runs on the main thread. That matters: simcore's parent-death signal is tied to
@@ -67,8 +75,7 @@ fn launch_simcore(app: &AppHandle, config: &ShellConfig) -> Result<(), String> {
     if probe::is_port_in_use(address) {
         return Err(format!(
             "Port {} is already in use, probably by another simcore.\n\
-             Stop it, or start tuning-sim with another port: {PORT_VARIABLE}=<port> \
-             (the UI must be built with the same port, see docs/setup.md).",
+             Stop it, choose another {PORT_VARIABLE}, or leave it unset to use any free port.",
             config.port
         ));
     }

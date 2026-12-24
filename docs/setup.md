@@ -138,10 +138,9 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
-- **Anderer Port** (z. B. wenn ein eigenes simcore auf 47800 läuft):
-  `TUNING_SIM_PORT=47801 npm run dev`. Das Skript `scripts/prepare-ui.sh` baut bzw. startet die UI
-  mit derselben Adresse. Für `npm run build` gilt dasselbe; die gebaute UI kennt nur diesen Port.
+- **Port**: Ist 47800 belegt (z. B. eigenes simcore im Terminal), nimmt die App selbst einen freien
+  Port und teilt ihn der UI beim Öffnen des Fensters mit. Fester Port: `TUNING_SIM_PORT=47801`.
 - **Ohne Ton**: `TUNING_SIM_NO_AUDIO=1` (simcore mit `--no-audio`).
 - **Anderes simcore-Binary**: `SIMCORE_BIN=../build/debug/core/simcore npm run dev`.
-- Belegter Port, fehlendes Binary oder Timeout (10 s) → Fehlerdialog, Meldung auch auf stderr.
-- Prüfen, dass nichts übrig bleibt: `pgrep -a simcore` nach dem Schliessen des Fensters.
+- Belegter fester Port, fehlendes Binary oder Timeout (10 s) → Fehlerdialog, Meldung auch auf stderr.
+- Prüfen, dass nichts übrig bleibt: `pgrep -af tuning-sim-simcore` nach dem Schliessen des Fensters.

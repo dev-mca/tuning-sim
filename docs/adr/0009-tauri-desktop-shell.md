@@ -95,3 +95,15 @@ Abnahme: installierbares Paket für Fedora.
 - CI-Job für `app/` (Rust-Toolchain, WebKitGTK-Pakete, Sidecar aus dem CMake-Job)?
 - Sidecar im Paket umbenennen (z. B. `tuning-sim-simcore`), um `/usr/bin/simcore` zu vermeiden?
 - Zusätzlich AppImage oder Flatpak für andere Distributionen?
+
+## Nachtrag (2026-12-24, Iteration 12 abgeschlossen)
+
+- **Port zur Laufzeit:** Ist 47800 belegt, nimmt die Hülle einen freien Port vom Betriebssystem. Sie
+  setzt vor dem Laden der UI `__TUNING_SIM_SIMCORE_URL__` (Init-Skript eines kleinen Tauri-Plugins),
+  `createSource.ts` liest den Wert. Ein mit `TUNING_SIM_PORT` gewählter Port bleibt fest: Ist er
+  belegt, kommt der Fehlerdialog. Punkt 5 oben (Adresse beim Build) gilt damit nicht mehr.
+- **Sidecar heisst `tuning-sim-simcore`**, damit das Paket kein `/usr/bin/simcore` anlegt.
+- **CI-Job `app`:** Format, clippy und Tests gegen das echte simcore, ohne Fenster.
+- **AppImage und Flatpak: nicht umgesetzt.** Das RPM erfüllt die Abnahme für Fedora.
+- Geprüft mit dem entpackten RPM: Start neben einem belegten Port 47800, UI verbindet sich, Fenster
+  schliessen beendet simcore mit Exit-Code 0, kein Prozess bleibt übrig.

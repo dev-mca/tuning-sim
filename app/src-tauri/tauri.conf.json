@@ -33,7 +33,7 @@
     "category": "Education",
     "shortDescription": "Engine tuning simulator",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png"],
-    "externalBin": ["binaries/simcore"],
+    "externalBin": ["binaries/tuning-sim-simcore"],
     "resources": {
       "../../shared/engines/": "shared/engines/",
       "../../shared/tables/": "shared/tables/"

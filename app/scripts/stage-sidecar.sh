@@ -1,8 +1,9 @@
 #!/bin/sh
-# Copies the CMake-built simcore to app/src-tauri/binaries/simcore-<target-triple>.
+# Copies the CMake-built simcore to app/src-tauri/binaries/tuning-sim-simcore-<target-triple>.
+# The longer name avoids a generic /usr/bin/simcore on the user's system.
 #
 # Why: Tauri's bundle.externalBin expects each sidecar with the Rust target triple as suffix
-# (e.g. simcore-x86_64-unknown-linux-gnu). simcore is built by CMake, not by Cargo, so this
+# (e.g. tuning-sim-simcore-x86_64-unknown-linux-gnu). simcore is built by CMake, not by Cargo, so this
 # script bridges the two builds without touching core/. tauri.conf.json runs it before every
 # `tauri dev` and `tauri build`; run it by hand before a plain `cargo build`/`cargo clippy`.
 #
@@ -28,5 +29,5 @@ if [ -z "$target_triple" ]; then
 fi
 
 mkdir -p "$binaries_dir"
-install -m 755 "$source_bin" "$binaries_dir/simcore-$target_triple"
-echo "staged $source_bin -> src-tauri/binaries/simcore-$target_triple"
+install -m 755 "$source_bin" "$binaries_dir/tuning-sim-simcore-$target_triple"
+echo "staged $source_bin -> src-tauri/binaries/tuning-sim-simcore-$target_triple"

@@ -25,7 +25,7 @@ fn staged_simcore() -> Option<PathBuf> {
         .find(|path| {
             path.file_name()
                 .and_then(|name| name.to_str())
-                .is_some_and(|name| name.starts_with("simcore-"))
+                .is_some_and(|name| name.starts_with("tuning-sim-simcore-"))
         });
     if found.is_none() {
         eprintln!("skipped: no staged simcore, run scripts/stage-sidecar.sh first");

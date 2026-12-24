@@ -15,10 +15,10 @@ Monorepo with a hexagonal architecture (ports & adapters). One application, two 
 | `core/` | C++20, CMake | `simcore`: deterministic headless simulation process. It also generates and plays the **sound**. |
 | `ui/` | TypeScript, React, Vite | Cockpit UI, talks to simcore via WebSocket on `127.0.0.1` (JSON, versioned) |
 | `lab/` | Python | Calculation lab: plots and golden files for the C++ tests |
+| `app/` | Tauri v2 (Rust) | Desktop app: shows the UI and starts simcore as a sidecar (RPM package) |
 | `shared/` | JSON, WAV | Engine definitions, ECU tables, impulse responses, golden files |
 
-Later, Tauri v2 packages the UI and starts simcore as a sidecar. Audio never goes through the
-WebSocket.
+Audio never goes through the WebSocket.
 
 ## Build (C++)
 
