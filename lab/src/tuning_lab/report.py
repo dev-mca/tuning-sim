@@ -5,6 +5,7 @@ Writes PNG files to lab/output/ (not committed, regenerate any time):
 - dyno_stock.png           torque and power over speed, stock tune
 - ignition_comparison.png  stock vs ignition -5 deg vs +3 deg (torque, power, EGT)
 - lambda_comparison.png    lambda 0.85 vs 1.0 vs stock, plus a VE table that is 10 % too low
+- charger_comparison.png   the same 3.0 l engine without charger, with turbo and superchargers
 """
 
 from dataclasses import dataclass, replace
@@ -25,6 +26,7 @@ from tuning_lab.paths import LAB_OUTPUT_DIR, engine_path
 
 SWEEP_FROM_RPM = 1000.0
 SWEEP_TO_RPM = 7000.0
+CHARGER_SWEEP_TO_RPM = 6900.0
 FIGURE_SIZE_IN = (11.0, 7.0)
 DPI = 120
 
@@ -120,6 +122,38 @@ def plot_lambda(definition: EngineDefinition, output_dir: Path) -> Path:
     return save(figure, output_dir / "lambda_comparison.png")
 
 
+CHARGER_VARIANTS = (
+    ("naturally aspirated", "i6_30_na", "k-"),
+    ("turbo", "i6_30_turbo", "r-"),
+    ("Roots supercharger", "i6_30_roots", "b-"),
+    ("centrifugal supercharger", "i6_30_centrifugal", "g-"),
+)
+
+
+def plot_chargers(output_dir: Path) -> Path:
+    """Turbo vs supercharger on the same block (plan.md iteration 9)."""
+    figure, axes = plt.subplots(3, 1, figsize=(FIGURE_SIZE_IN[0], 10.0), sharex=True)
+    torque_axis, power_axis, pressure_axis = axes
+    for label, engine_id, style in CHARGER_VARIANTS:
+        definition = load_engine(engine_path(engine_id))
+        result = run_sweep(definition, SWEEP_FROM_RPM, CHARGER_SWEEP_TO_RPM)
+        rpm = speed_rpm(result)
+        torque_axis.plot(rpm, result.measured_torque_nm, style, label=label)
+        power_axis.plot(rpm, units.w_to_kw(result.power_w), style, label=label)
+        pressure = units.pa_to_kpa(result.manifold_pressure_pa)
+        pressure_axis.plot(rpm, pressure, style, label=label)
+    torque_axis.set_ylabel("torque [Nm]")
+    power_axis.set_ylabel("power [kW]")
+    pressure_axis.set_ylabel("manifold pressure [kPa]")
+    pressure_axis.set_xlabel("engine speed [1/min]")
+    torque_axis.set_title(
+        "Same 3.0 l block: a Roots blower pushes from idle, a centrifugal one with speed,\n"
+        "the turbo needs speed and time first but takes no torque from the crankshaft"
+    )
+    decorate(axes)
+    return save(figure, output_dir / "charger_comparison.png")
+
+
 def decorate(axes: list[Axes]) -> None:
     for axis in axes:
         axis.grid(alpha=0.3)
@@ -144,6 +178,7 @@ def main() -> None:
     ]
     written = [
         plot_stock(definition, LAB_OUTPUT_DIR),
+        plot_chargers(LAB_OUTPUT_DIR),
         plot_comparison(
             definition,
             ignition_variants,

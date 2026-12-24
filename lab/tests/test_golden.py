@@ -20,6 +20,8 @@ from tuning_lab.golden import (
     OVERRUN_FILE_NAME,
     ROLLER_COLUMNS,
     ROLLER_FILE_NAME,
+    SUPERCHARGER_COLUMNS,
+    SUPERCHARGER_FILE_NAME,
     GoldenSweepSpec,
     render_boost_csv,
     render_drive_csv,
@@ -27,6 +29,7 @@ from tuning_lab.golden import (
     render_launch_csv,
     render_overrun_csv,
     render_roller_csv,
+    render_supercharger_csv,
 )
 from tuning_lab.paths import GOLDEN_DIR
 
@@ -82,6 +85,7 @@ def test_launch_golden_file_is_up_to_date() -> None:
         (ROLLER_FILE_NAME, ROLLER_COLUMNS, render_roller_csv, 54),  # 1500..6800 per 100 1/min
         (DRIVE_FILE_NAME, DRIVE_COLUMNS, render_drive_csv, 200),  # 10 s, one row every 50 ms
         (BOOST_FILE_NAME, BOOST_COLUMNS, render_boost_csv, 250),  # 5 s, one row every 20 ms
+        (SUPERCHARGER_FILE_NAME, SUPERCHARGER_COLUMNS, render_supercharger_csv, 200),
     ],
 )
 def test_scenario_golden_files_are_up_to_date(
