@@ -236,7 +236,7 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 | 7c | 2-Step im Stand (vorgezogen aus 10) | P1 | – | ✅ |
 | 10a | Protokoll-Vertrag und vereinbarte State-Felder (Vorbereitung 8/10) | P2 | – | ✅ |
 | 8 | Turbo + Klopfen + Turbo-Sound | P2 | Regelungstechnik | ✅ |
-| 9 | Kompressor/Supercharger | P2 | – | ⬜ |
+| 9 | Kompressor/Supercharger | P2 | – | ✅ |
 | 10 | Antriebsstrang, Rollenprüfstand, Launch/Flat Shift/Pops | P3 | – | ✅ |
 | 10b | Bremse, Leertaste scrollt nicht mehr (Wunsch des Nutzers) | P3 | – | ✅ |
 | 11 | Zylinderaufgelöstes 0D-Modell (Sound v2) | P1 | Thermodynamik | 🟨 |
@@ -339,6 +339,7 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 - Sound: Laderheulen proportional zur Laderdrehzahl.
 - Preset `v8_62_supercharged`; Dyno-Vergleich Turbo vs. Kompressor.
 **Abnahme:** Kompressor liefert Ladedruck ohne Verzögerung, kostet sichtbar Leistung, heult hörbar.
+**Umgesetzt (2026-12-24):** ADR 0017. Presets `i6_30_roots` (387 Nm / 246 kW), `i6_30_centrifugal` (242 kW) und `v8_62_supercharged` (Schraube, 783 Nm / 486 kW, bis 39 kW am Riemen). Ladedruck beim Roots nach 0,13–0,38 s zu 95 % da (Turbo: bis 1,76 s für 90 %). Riemenscheibe einstellbar, UI-Panel «Supercharger» mit Ladedruck, Laderdrehzahl, Antriebsleistung und Bypass-Lampe. Vier neue Golden Files, C++ bitgleich. Vergleichsplot `lab/output/charger_comparison.png` (`python -m tuning_lab.report`). Hören: `simcore --engine v8_62_supercharged --sound-boost out.wav`.
 
 ### Iteration 10 – Antriebsstrang, Rollenprüfstand, Tuning-Funktionen
 - Getriebe, Achse, Kupplung, Fahrzeugmodell, Rollenprüfstand-Modus, Schalten per Tastatur/UI.
