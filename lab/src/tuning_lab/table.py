@@ -25,6 +25,7 @@ _TO_SI: dict[str, Callable[[float], float]] = {
     "1/min": units.rpm_to_rad_s,  # engine speed -> rad/s
     "kPa": units.kpa_to_pa,  # pressure -> Pa
     "%": lambda value: value / 100.0,  # percent -> fraction
+    "m": lambda value: value,  # pipe length
     "lambda": lambda value: value,  # dimensionless
     "degC": units.celsius_to_kelvin,  # intake air temperature axis
     "deg": lambda value: value,  # ignition correction in crank degrees

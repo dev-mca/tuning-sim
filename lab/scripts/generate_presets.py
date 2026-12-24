@@ -422,6 +422,11 @@ V8_CROSSPLANE = {
     "firingAngles_deg": [0, 270, 630, 540, 450, 360, 180, 90],
     "_firingAngles": "Odd cylinders sit in the left bank, even ones in the right. Crossplane: "
     "each bank fires at uneven 90/180/270 deg intervals, which is the V8 burble (§1.3).",
+    "valves": {
+        "_assumption": "Pushrod head with two large valves per cylinder (research.md §7.4).",
+        "intake": {"count": 1, "diameter_m": 0.054, "maxLift_m": 0.014},
+        "exhaust": {"count": 1, "diameter_m": 0.040, "maxLift_m": 0.014},
+    },
     "idle_rpm": 700,
     "revLimit_rpm": 6500,
     "inertia_kg_m2": 0.32,
@@ -488,9 +493,14 @@ def write_preset(preset: Preset, base: dict[str, Any]) -> None:
         table_ids.append("iatIgnitionCorrection")
     if preset.boost_target_kpa is not None:
         table_ids += ["boostTarget", "wastegateDuty"]
+    else:
+        # Written by generate_header_tables.py. Not for turbos: the turbine sits where the
+        # primary pipes end and damps their waves.
+        table_ids.append("headerGain")
     definition = merge(base, preset.overrides)
     definition["id"] = preset.id
     definition["tables"] = {key: f"tables/{preset.id}/{key}.json" for key in table_ids}
+    definition["exhaust"]["pulses"] = f"tables/{preset.id}/exhaustPulses.json"
     definition["_generated"] = "lab/scripts/generate_presets.py (edit there)"
     path = engine_path(preset.id)
     path.write_text(json.dumps(definition, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

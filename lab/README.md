@@ -35,15 +35,19 @@ python3 -m venv .venv
 | `dyno.py` | PI speed controller, `run_hold`, `run_sweep` with inertia correction | §2.12 |
 | `golden.py`, `report.py` | Golden CSV and plots | – |
 
-## 0D cylinder model (`src/tuning_lab/zero_d/`, iteration 11 prototype)
+## 0D cylinder model (`src/tuning_lab/zero_d/`, iteration 11)
 
 Cylinder-resolved model over crank angle (research.md §7): slider-crank volume (§1.4), first law
 (§7.1), Wiebe heat release (§7.2), simplified Woschni wall heat (§7.3), isentropic valve flow
 (§7.4). Intake and exhaust are constant-pressure reservoirs; RK4 at a fixed crank-angle step
 (≤ 1°, ≤ 25 µs). Assumptions and the comparison with the MVM: `docs/adr/0010-zero-d-cylinder-model.md`.
+An optional primary pipe adds pressure waves (`primary_pipe.py`, §7.6a); the model then produces the
+tables simcore uses for header length and exhaust pulses (`docs/adr/0018-kruemmerlaenge-und-gasdynamik.md`).
 
 ```bash
 .venv/bin/python -m tuning_lab.zero_d.report   # MVM vs 0D tables + plots -> lab/output/zero_d/
+.venv/bin/python scripts/generate_header_tables.py    # headerGain.json per engine (~2 min)
+.venv/bin/python scripts/generate_exhaust_pulses.py   # exhaustPulses.json per engine
 ```
 
 ```python

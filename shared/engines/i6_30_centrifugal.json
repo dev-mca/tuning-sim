@@ -34,6 +34,21 @@
     "ivo": 350,
     "ivc": 590
   },
+  "valves": {
+    "_assumption": "Typical four-valve head for an 84 mm bore: intake about 38 %, exhaust about 33 % of the bore, lift about 0.3 d. Used by the 0D cylinder model (research.md §7.4).",
+    "intake": {
+      "count": 2,
+      "diameter_m": 0.032,
+      "maxLift_m": 0.0095,
+      "dischargeCoefficient": 0.65
+    },
+    "exhaust": {
+      "count": 2,
+      "diameter_m": 0.028,
+      "maxLift_m": 0.009,
+      "dischargeCoefficient": 0.65
+    }
+  },
   "idle_rpm": 750,
   "revLimit_rpm": 7000,
   "revLimitHysteresis_rpm": 100,
@@ -166,14 +181,16 @@
     "collectorDiameter_m": 0.05,
     "mergeGroups": true,
     "tailpipeLength_m": 1.8,
-    "tailpipeDiameter_m": 0.065
+    "tailpipeDiameter_m": 0.065,
+    "pulses": "tables/i6_30_centrifugal/exhaustPulses.json"
   },
   "tables": {
     "ve": "tables/i6_30_centrifugal/ve.json",
     "lambdaTarget": "tables/i6_30_centrifugal/lambdaTarget.json",
     "ignition": "tables/i6_30_centrifugal/ignition.json",
     "ignitionMbt": "tables/i6_30_centrifugal/ignitionMbt.json",
-    "iatIgnitionCorrection": "tables/i6_30_centrifugal/iatIgnitionCorrection.json"
+    "iatIgnitionCorrection": "tables/i6_30_centrifugal/iatIgnitionCorrection.json",
+    "headerGain": "tables/i6_30_centrifugal/headerGain.json"
   },
   "charging": {
     "_assumption": "Aftermarket-style centrifugal charger with step-up gear (research.md §5.5), wheel model like the turbo compressor (ADR 0016, 0017) [prüfen].",

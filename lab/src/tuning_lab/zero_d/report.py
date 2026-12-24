@@ -7,6 +7,7 @@ MVM comparison as Markdown tables:
 - air_vs_mvm.png         full-load air mass per cycle, 0D vs MVM
 - p_theta.png            cylinder pressure over crank angle at a few operating points
 - p_v.png                log p - log V diagram at the same points
+- header_length.png      torque of the mean-value model with short, stock and long primaries
 - exhaust_flow.png       exhaust mass flow of cylinder 1 and of all six cylinders, 3000 1/min
 """
 
@@ -21,6 +22,8 @@ import numpy as np
 from matplotlib.axes import Axes
 
 from tuning_lab import units
+from tuning_lab.dyno import run_sweep
+from tuning_lab.engine_definition import EngineDefinition
 from tuning_lab.paths import LAB_OUTPUT_DIR
 from tuning_lab.zero_d.engine import ZeroDEngineResult
 from tuning_lab.zero_d.parameters import load_zero_d_engine
@@ -121,6 +124,22 @@ def _plot_exhaust(result: ZeroDEngineResult, label: str) -> None:
     plt.close(fig)
 
 
+def _plot_header_lengths(definition: EngineDefinition) -> None:
+    """research.md §7.6a: a long primary helps at low, a short one at high engine speed."""
+    fig, ax = plt.subplots(figsize=FIGURE_SIZE_IN)
+    lengths = ((0.35, COLOR_ZERO_D), (definition.primary_length_m, COLOR_MVM),
+               (0.95, COLOR_THIRD))  # fmt: skip
+    for length_m, color in lengths:
+        sweep = run_sweep(definition, 1000.0, 7000.0, rate_rpm_s=600.0, primary_length_m=length_m)
+        ax.plot(units.rad_s_to_rpm(sweep.speed_rad_s), sweep.measured_torque_nm, color=color,
+                linewidth=LINE_WIDTH, label=f"primary {100.0 * length_m:.0f} cm")  # fmt: skip
+    _style(ax, "Speed [1/min]", "Torque [Nm]")
+    ax.set_title("Full load with different exhaust primary lengths (stock ECU tune)")
+    ax.legend(frameon=False)
+    fig.savefig(OUTPUT_DIR / "header_length.png", dpi=DPI, bbox_inches="tight")
+    plt.close(fig)
+
+
 def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     engine = load_zero_d_engine()
@@ -134,6 +153,7 @@ def main() -> None:
     print("\nFull load\n" + format_table(full))
     print("\nPart load\n" + format_table(part))
     _plot_full_load(full)
+    _plot_header_lengths(definition)
 
     traces: list[tuple[str, ZeroDEngineResult]] = []
     for rpm, kpa in TRACE_POINTS_RPM_KPA:

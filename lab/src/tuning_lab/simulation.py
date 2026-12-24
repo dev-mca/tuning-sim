@@ -103,6 +103,10 @@ class EngineSimulation:
         if isinstance(self._charger, Supercharger):
             self._charger.belt_ratio = belt_ratio
 
+    def set_primary_length_m(self, length_m: float) -> None:
+        """Fits another exhaust manifold with this mean primary length (research.md §7.6a)."""
+        self._model.primary_length_m = length_m
+
     def set_launch_switch(self, held: bool) -> None:
         """Launch button held (2-step, research.md §3.4)."""
         self._ecu.set_launch_switch(held)

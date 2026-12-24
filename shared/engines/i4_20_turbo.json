@@ -30,6 +30,21 @@
     "ivo": 350,
     "ivc": 590
   },
+  "valves": {
+    "_assumption": "Typical four-valve head for an 84 mm bore: intake about 38 %, exhaust about 33 % of the bore, lift about 0.3 d. Used by the 0D cylinder model (research.md §7.4).",
+    "intake": {
+      "count": 2,
+      "diameter_m": 0.032,
+      "maxLift_m": 0.0095,
+      "dischargeCoefficient": 0.65
+    },
+    "exhaust": {
+      "count": 2,
+      "diameter_m": 0.028,
+      "maxLift_m": 0.009,
+      "dischargeCoefficient": 0.65
+    }
+  },
   "idle_rpm": 800,
   "revLimit_rpm": 6800,
   "revLimitHysteresis_rpm": 100,
@@ -156,7 +171,8 @@
     "collectorDiameter_m": 0.055,
     "mergeGroups": true,
     "tailpipeLength_m": 2.2,
-    "tailpipeDiameter_m": 0.06
+    "tailpipeDiameter_m": 0.06,
+    "pulses": "tables/i4_20_turbo/exhaustPulses.json"
   },
   "tables": {
     "ve": "tables/i4_20_turbo/ve.json",
