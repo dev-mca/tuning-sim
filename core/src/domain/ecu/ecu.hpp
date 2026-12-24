@@ -7,12 +7,17 @@
 // Launch control (2-step, research.md §3.4): with the launch switch held and the throttle open
 // the ECU retards the ignition and holds a lower speed limit by cutting the spark while it keeps
 // injecting, so the unburnt mixture can bang in the exhaust.
+// Boost control (research.md §3.3, §5.4): open-loop wastegate duty from a table plus a PID trim.
+// Knock control (research.md §3.3, §4.3): takes ignition back when the sensor hears knock.
 // Concepts as in Speeduino/rusEFI, no code taken from them (GPL).
 
+#include "domain/boost/charging_parameters.hpp"
+#include "domain/common/constants.hpp"
 #include "domain/common/units.hpp"
 #include "domain/ecu/table.hpp"
 #include "domain/engine/engine_definition.hpp"
 
+#include <optional>
 #include <string>
 
 namespace simcore {
@@ -51,6 +56,45 @@ inline constexpr double kMaxLaunchRetard_deg = 30.0;
 /// Empty if the settings are valid, otherwise the reason.
 [[nodiscard]] std::string validateLaunchSettings(const LaunchSettings& settings);
 
+/// Boost controller of the ECU and the blow-off valve fitted to the car (research.md §3.3).
+struct BoostSettings {
+    bool closedLoop = true;         // false: only the open-loop duty table
+    double kp_per_Pa = 0.4e-5;      // duty per pascal of boost error (0.4e-5 = 0.4 % per kPa)
+    double ki_per_Pas = 0.8e-5;     // duty per pascal second
+    double kd_s_per_Pa = 0.02e-5;   // duty per pascal/second of measured boost
+    double overboostCut_Pa = 2.6e5; // absolute charge pressure at which the fuel is cut
+    BlowOffType blowOff = BlowOffType::Atmospheric;
+};
+
+/// Allowed ranges; the gains reach far beyond sensible values so that a bad PID can be tried.
+inline constexpr double kMaxBoostKp_per_Pa = 10.0e-5;
+inline constexpr double kMaxBoostKi_per_Pas = 100.0e-5;
+inline constexpr double kMaxBoostKd_s_per_Pa = 1.0e-5;
+inline constexpr double kMinOverboostCut_Pa = 1.1e5;
+inline constexpr double kMaxOverboostCut_Pa = 3.5e5;
+
+/// Empty if the settings are valid, otherwise the reason.
+[[nodiscard]] std::string validateBoostSettings(const BoostSettings& settings);
+
+struct KnockSettings {
+    bool controlEnabled = true;
+    double octane_RON = kDefaultOctane_RON; // fuel in the tank, chosen together with the tune
+};
+inline constexpr double kMinOctane_RON = 85.0;
+inline constexpr double kMaxOctane_RON = 115.0;
+
+[[nodiscard]] std::string validateKnockSettings(const KnockSettings& settings);
+
+/// The PID integrator only works this close to the target (no windup during turbo lag).
+inline constexpr double kBoostIntegratorWindow_Pa = 3.0e4;
+inline constexpr double kBoostIntegratorLimit = 0.4;
+/// Targets less than this above ambient mean "no boost wanted": the wastegate stays open.
+inline constexpr double kBoostActiveMargin_Pa = 5.0e3;
+inline constexpr double kKnockRetardStep_deg = 2.0;
+inline constexpr double kKnockEventInterval_s = 0.05;
+inline constexpr double kKnockRecovery_deg_per_s = 1.0;
+inline constexpr double kMaxKnockRetard_deg = 12.0;
+
 /// The tables and settings the user tunes. Axes and units as in EngineTables.
 struct Tune {
     Table2D ve;
@@ -58,9 +102,15 @@ struct Tune {
     Table2D ignition;
     OverrunSettings overrun;
     LaunchSettings launch;
+    std::optional<Table2D> boostTarget; // the next three only with a charger, see EngineTables
+    std::optional<Table2D> wastegateDuty;
+    std::optional<Table2D> iatCorrection;
+    BoostSettings boost;
+    KnockSettings knock;
 
     [[nodiscard]] static Tune fromTables(const EngineTables& tables) {
-        return {tables.ve, tables.lambdaTarget, tables.ignition, {}, {}};
+        return {tables.ve,          tables.lambdaTarget,  tables.ignition,      {}, {},
+                tables.boostTarget, tables.wastegateDuty, tables.iatCorrection, {}, {}};
     }
 };
 
@@ -73,16 +123,22 @@ struct EcuCommand {
     bool launchActive = false;    // launch control works (enabled, switch held, throttle open)
     bool sparkCut = false;        // launch control or flat shift cuts the spark, keeps injecting
     bool flatShiftActive = false; // flat shift cuts the spark during a shift
+    double boostTarget_Pa = constants::kAmbientPressure_Pa;
+    double wastegateDuty = 0.0;
+    double knockRetard_deg = 0.0; // ignition currently taken back by the knock control
 };
 
 class Ecu {
 public:
     Ecu(Tune tune, double displacement_m3, double revLimit_rad_s, double revLimitHysteresis_rad_s,
-        OverrunCutParameters overrunCut);
+        OverrunCutParameters overrunCut, double timeStep_s);
 
     /// `throttle` (0..1) decides whether the driver lifted off (overrun fuel cut).
     [[nodiscard]] EcuCommand update(double speed_rad_s, double manifoldPressure_Pa,
-                                    double intakeTemperature_K, double throttle) noexcept;
+                                    double intakeTemperature_K, double throttle,
+                                    double boostPressure_Pa) noexcept;
+    /// Knock sensor: steps the ignition back per event, then creeps forward again (§3.3).
+    void observeKnock(double knockIndex) noexcept;
 
     /// The driver's launch button (later: clutch pedal while standing, iteration 10).
     void setLaunchSwitch(bool held) noexcept { launchSwitch_ = held; }
@@ -97,6 +153,12 @@ private:
     void updateRevLimiter(double speed_rad_s) noexcept;
     void updateOverrun(double speed_rad_s, double throttle) noexcept;
     [[nodiscard]] bool updateLaunch(double speed_rad_s, double throttle) noexcept;
+    struct BoostCommand {
+        double target_Pa;
+        double duty;
+    };
+    [[nodiscard]] BoostCommand updateBoost(double speed_rad_s, double throttle,
+                                           double boostPressure_Pa) noexcept;
 
     Tune tune_;
     double displacement_m3_;
@@ -109,6 +171,11 @@ private:
     bool launchSwitch_ = false;
     bool launchCut_ = false;
     bool shiftCutRequest_ = false;
+    double timeStep_s_;
+    double boostIntegral_ = 0.0;
+    double previousBoost_Pa_ = constants::kAmbientPressure_Pa;
+    double knockRetard_deg_ = 0.0;
+    double knockPause_s_ = 0.0;
 };
 
 } // namespace simcore

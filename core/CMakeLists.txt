@@ -43,7 +43,9 @@ add_library(simcore_lib STATIC
   src/app/simulation_service.cpp
   src/domain/ecu/table.cpp
   src/domain/ecu/ecu.cpp
+  src/domain/boost/turbocharger.cpp
   src/domain/engine/intake.cpp
+  src/domain/engine/knock.cpp
   src/domain/engine/engine_model.cpp
   src/domain/engine/engine_simulation.cpp
   src/domain/dyno/dyno.cpp

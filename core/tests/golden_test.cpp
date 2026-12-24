@@ -77,28 +77,75 @@ void checkRow(const Csv& golden, std::size_t row, const std::vector<std::string>
 
 } // namespace
 
-TEST_CASE("full-load sweep matches the Python golden file") {
-    const Csv golden = readCsv(test::sharedDir() + "/golden/i6_30_na_sweep.csv");
-    REQUIRE(golden.header.size() == kSweepCsvColumns.size());
-    for (std::size_t i = 0; i < kSweepCsvColumns.size(); ++i) {
-        CHECK(golden.header[i] == kSweepCsvColumns[i]);
-    }
-
-    const EngineDefinition& engine = test::referenceEngine().definition;
-    // Same parameters as I6_30_NA_SWEEP in lab/src/tuning_lab/golden.py.
-    const std::vector<SweepSample> samples = runSweep(engine, {1000.0, 7000.0, 300.0, 1.0, 100.0});
-    REQUIRE(samples.size() == golden.rows.size());
-
-    for (std::size_t r = 0; r < samples.size(); ++r) {
-        const auto row = sweepCsvRow(samples[r], engine.displacement_m3());
-        for (std::size_t c = 0; c < row.size(); ++c) {
-            const double expected = golden.rows[r][c];
-            const double tolerance = kAbsoluteTolerance + kRelativeTolerance * std::abs(expected);
-            CAPTURE(r);
-            CAPTURE(kSweepCsvColumns[c]);
-            CHECK(std::abs(row[c] - expected) <= tolerance);
+TEST_CASE("full-load sweeps match the Python golden files") {
+    struct Sweep {
+        std::string engineId;
+        double speedTo_rpm;
+    };
+    // Same parameters as I6_30_NA_SWEEP and CHARGED_SWEEPS in lab/src/tuning_lab/golden.py.
+    for (const Sweep& sweep :
+         {Sweep{"i6_30_na", 7000.0}, Sweep{"i6_30_turbo", 6900.0}, Sweep{"i4_20_turbo", 6700.0}}) {
+        CAPTURE(sweep.engineId);
+        const Csv golden = readCsv(test::sharedDir() + "/golden/" + sweep.engineId + "_sweep.csv");
+        const std::vector<std::string> columns(kSweepCsvColumns.begin(), kSweepCsvColumns.end());
+        REQUIRE(golden.header == columns);
+        const EngineDefinition engine = test::loadEngine(sweep.engineId).definition;
+        const std::vector<SweepSample> samples =
+            runSweep(engine, {1000.0, sweep.speedTo_rpm, 300.0, 1.0, 100.0});
+        REQUIRE(samples.size() == golden.rows.size());
+        for (std::size_t r = 0; r < samples.size(); ++r) {
+            const auto row = sweepCsvRow(samples[r], engine.displacement_m3());
+            checkRow(golden, r, columns, {row.begin(), row.end()});
         }
     }
+}
+
+TEST_CASE("boost transient with knock and surge matches the Python golden file (research §5)") {
+    const Csv golden = readCsv(test::sharedDir() + "/golden/i6_30_turbo_boost.csv");
+    const std::vector<std::string> columns = {"time_s",
+                                              "speed_rpm",
+                                              "map_kPa",
+                                              "boost_kPaAbs",
+                                              "chargeTemperature_degC",
+                                              "turboSpeed_rpm",
+                                              "compressorFlow_kg_s",
+                                              "wastegateDuty",
+                                              "wastegateOpening",
+                                              "surging",
+                                              "knockIndex",
+                                              "knockRetard_deg",
+                                              "engineTorque_Nm"};
+    REQUIRE(golden.header == columns);
+    // Same scenario as BOOST_* in lab/src/tuning_lab/golden.py.
+    const EngineDefinition engine = test::loadEngine("i6_30_turbo").definition;
+    Tune tune = Tune::fromTables(engine.tables);
+    tune.ignition = tune.ignition.withOffset(6.0);
+    tune.boost.blowOff = BlowOffType::None;
+    const double setpoint = units::rpmToRadS(3000.0);
+    EngineSimulation simulation(engine, tune, nullptr, setpoint);
+    SpeedController controller(engine.inertia_kgm2);
+    constexpr int kSteps = 5000;
+    constexpr int kSampleSteps = 20;
+    double load = 0.0;
+    std::size_t row = 0;
+    for (int step = 0; step < kSteps; ++step) {
+        const double time_s = step * simulation.timeStep_s();
+        const SimulationState s = simulation.step(time_s >= 0.5 && time_s < 3.5 ? 1.0 : 0.05, load);
+        load = controller.update(s.speed_rad_s, setpoint, simulation.timeStep_s());
+        if ((step + 1) % kSampleSteps != 0) {
+            continue;
+        }
+        REQUIRE(s.charging.has_value());
+        const ChargingState& c = *s.charging;
+        checkRow(golden, row, columns,
+                 {s.time_s, units::radSToRpm(s.speed_rad_s), units::paToKpa(s.manifoldPressure_Pa),
+                  units::paToKpa(c.boostPressure_Pa), units::kelvinToCelsius(c.chargeTemperature_K),
+                  units::radSToRpm(c.shaftSpeed_rad_s), c.compressorFlow_kg_s,
+                  s.command.wastegateDuty, c.wastegateOpening, c.surging ? 1.0 : 0.0, s.knockIndex,
+                  s.command.knockRetard_deg, s.engine.brakeTorque_Nm});
+        ++row;
+    }
+    CHECK(row == golden.rows.size());
 }
 
 TEST_CASE("overrun with a pops tune matches the Python golden file (research.md §2.10a)") {

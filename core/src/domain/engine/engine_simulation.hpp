@@ -5,8 +5,10 @@
 // - manifold pressure: explicit Euler with substeps (stiff near wide-open throttle),
 // - crank speed: semi-implicit Euler, J d(omega)/dt = T_e - T_load (research.md §2.11).
 
+#include "domain/boost/turbocharger.hpp"
 #include "domain/ecu/ecu.hpp"
 #include "domain/engine/engine_model.hpp"
+#include "domain/engine/knock.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -28,6 +30,9 @@ struct SimulationState {
     EcuCommand command;
     EngineOutputs engine;
     double catalystTemperature_K;
+    double manifoldTemperature_K;
+    double knockIndex;                     // 0 = no knock (research.md §4.3)
+    std::optional<ChargingState> charging; // empty = naturally aspirated
 };
 
 class EngineSimulation {
@@ -70,6 +75,8 @@ private:
     double manifoldPressure_Pa_;
     double manifoldTemperature_K_;
     double catalystTemperature_K_;
+    std::optional<Turbocharger> charger_;
+    KnockDetector knock_;
     // Between prepare() and finish():
     double pendingThrottle_ = 0.0;
     EcuCommand pendingCommand_{};
