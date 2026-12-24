@@ -2,9 +2,8 @@
 # Runs before `tauri dev` / `tauri build` (beforeDevCommand / beforeBuildCommand in
 # tauri.conf.json): stages the simcore sidecar, then starts the Vite dev server or builds the UI.
 #
-# The UI reads the simcore address at build time (VITE_SIMCORE_URL, ui/src/sim/createSource.ts).
-# The shell reads TUNING_SIM_PORT at run time. Deriving one from the other keeps both on the
-# same port.
+# The shell tells the UI the simcore address when the window opens (config.rs, ui_init_script),
+# so the build does not depend on the port.
 #
 # Usage: prepare-ui.sh dev|build
 set -eu
@@ -15,9 +14,6 @@ ui_dir="$script_dir/../../ui"
 dev_server_port=5180
 
 sh "$script_dir/stage-sidecar.sh"
-
-VITE_SIMCORE_URL="ws://127.0.0.1:${TUNING_SIM_PORT:-47800}"
-export VITE_SIMCORE_URL
 
 case "${1:-}" in
     dev)

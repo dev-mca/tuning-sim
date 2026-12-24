@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createSource, initialSourceKind } from './createSource.ts';
 
@@ -15,6 +15,15 @@ describe('initialSourceKind', () => {
 });
 
 describe('createSource', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('uses the address of the desktop app', () => {
+    vi.stubGlobal('__TUNING_SIM_SIMCORE_URL__', 'ws://127.0.0.1:50123');
+    expect(createSource('live').address).toBe('ws://127.0.0.1:50123');
+  });
+
   it('creates the implementation for each kind', () => {
     expect(createSource('fake').kind).toBe('fake');
     expect(createSource('live').address).toBe('ws://127.0.0.1:47800');

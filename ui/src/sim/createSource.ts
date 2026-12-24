@@ -5,8 +5,20 @@ import type { SimSource, SourceKind } from './SimSource.ts';
 const STORAGE_KEY = 'tuning-sim.source';
 const SOURCE_PARAM = 'source';
 
-/** simcore address; override with VITE_SIMCORE_URL in ui/.env.local, e.g. for another port. */
+declare global {
+  /** Set by the desktop app before the UI loads: it may have moved simcore to a free port. */
+  var __TUNING_SIM_SIMCORE_URL__: string | undefined;
+}
+
+/**
+ * simcore address: from the desktop app, else VITE_SIMCORE_URL in ui/.env.local (e.g. for
+ * another port), else the default.
+ */
 export function simcoreUrl(): string {
+  const fromApp = globalThis.__TUNING_SIM_SIMCORE_URL__;
+  if (fromApp !== undefined) {
+    return fromApp;
+  }
   const configured: unknown = import.meta.env.VITE_SIMCORE_URL;
   return typeof configured === 'string' && configured !== '' ? configured : DEFAULT_SIMCORE_URL;
 }
