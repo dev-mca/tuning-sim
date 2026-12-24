@@ -119,6 +119,8 @@ std::map<std::string, std::string> encodedServerMessages() {
         {"dynoResult", codec().encode({"", "", DynoResult{{sample}}})},
         {"overrunSettings", codec().encode({"", "", OverrunSettingsData{{}}})},
         {"launchSettings", codec().encode({"", "", LaunchSettingsData{{}}})},
+        {"boostSettings", codec().encode({"", "", BoostSettingsData{{}}})},
+        {"knockSettings", codec().encode({"", "", KnockSettingsData{{}}})},
     };
 }
 

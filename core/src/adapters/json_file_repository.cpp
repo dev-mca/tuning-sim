@@ -291,4 +291,18 @@ LoadedEngine JsonFileRepository::load(const std::string& engineId) const {
     }
 }
 
+std::vector<EngineInfo> JsonFileRepository::list() const {
+    std::vector<EngineInfo> engines;
+    for (const auto& entry : std::filesystem::directory_iterator(sharedDir_ / "engines")) {
+        if (entry.path().extension() == ".json") {
+            const json data = readJson(entry.path());
+            engines.push_back(
+                {data.at("id").get<std::string>(), data.at("name").get<std::string>()});
+        }
+    }
+    std::sort(engines.begin(), engines.end(),
+              [](const EngineInfo& a, const EngineInfo& b) { return a.id < b.id; });
+    return engines;
+}
+
 } // namespace simcore

@@ -17,8 +17,10 @@ namespace simcore {
 class SimulationService {
 public:
     /// `sound` is optional: without it (tests, CLI sweeps) no acoustic parameters are produced.
+    /// Without `engineSwitch` the engine cannot be changed.
     SimulationService(const LoadedEngine& engine, ICommandSource& commands,
-                      IStatePublisher& publisher, IAcousticSink* sound = nullptr);
+                      IStatePublisher& publisher, IAcousticSink* sound = nullptr,
+                      IEngineSwitch* engineSwitch = nullptr);
 
     /// One fixed time step: handle pending commands, advance the simulation, publish state.
     void step();
@@ -34,7 +36,7 @@ private:
     void handle(const IncomingCommand& incoming);
     void reply(const IncomingCommand& incoming, OutgoingPayload payload);
     void applyCells(const IncomingCommand& incoming, const SetTableCells& edit);
-    [[nodiscard]] const Table2D* findTable(const std::string& tableId) const;
+    [[nodiscard]] const Table2D* findTable(const std::string& tableId);
     [[nodiscard]] Table2D* findEditableTable(const std::string& tableId);
     void startRollerRun(const IncomingCommand& incoming, const StartRollerRun& command);
     void advance();
@@ -44,6 +46,7 @@ private:
     ICommandSource& commands_;
     IStatePublisher& publisher_;
     IAcousticSink* sound_;
+    IEngineSwitch* engineSwitch_;
     CarSimulation car_; // the car on the roller dyno; in neutral the engine revs freely
     std::vector<TableDescriptor> tables_;
     double pedal_ = 0.0;

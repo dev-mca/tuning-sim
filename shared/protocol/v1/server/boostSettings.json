@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "type": "boostSettings",
+  "payload": {
+    "closedLoop": true,
+    "kp_pct_per_kPa": 0.4,
+    "ki_pct_per_kPa_s": 0.8,
+    "kd_pct_s_per_kPa": 0.02,
+    "overboostCut_kPaAbs": 260.0,
+    "blowOff": "atmospheric"
+  }
+}

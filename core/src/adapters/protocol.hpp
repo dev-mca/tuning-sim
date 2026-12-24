@@ -24,8 +24,10 @@ struct DecodeResult {
 
 class ProtocolCodec {
 public:
-    /// `audio` is announced in hello, so the UI knows whether sound can play.
-    explicit ProtocolCodec(const LoadedEngine& engine, AudioInfo audio = {});
+    /// `audio` is announced in hello, so the UI knows whether sound can play; `engines` is the
+    /// selection for loadEngine.
+    explicit ProtocolCodec(const LoadedEngine& engine, AudioInfo audio = {},
+                           std::vector<EngineInfo> engines = {});
 
     [[nodiscard]] DecodeResult decode(std::string_view text, const std::string& clientId) const;
 
@@ -46,6 +48,9 @@ private:
     double revLimit_rad_s_;
     std::vector<TableDescriptor> tables_;
     AudioInfo audio_;
+    std::vector<EngineInfo> engines_;
+    int gears_;
+    bool charged_;
 };
 
 } // namespace simcore

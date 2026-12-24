@@ -74,10 +74,24 @@ struct StartRollerRun {
     RollerParameters parameters;
 };
 
+struct GetBoostSettings {};
+struct SetBoostSettings {
+    BoostSettings settings; // SI: gains per pascal
+};
+struct GetKnockSettings {};
+struct SetKnockSettings {
+    KnockSettings settings;
+};
+/// Replaces the running engine; answered once the new one runs, followed by a new `hello`.
+struct LoadEngine {
+    std::string engineId;
+};
+
 using Command =
     std::variant<SetPedal, StartSweep, StopSweep, GetTable, SetTableCells, SetAudio,
                  GetOverrunSettings, SetOverrunSettings, GetLaunchSettings, SetLaunchSettings,
-                 SetLaunchSwitch, Shift, SetClutch, StartRollerRun, SetBrake>;
+                 SetLaunchSwitch, Shift, SetClutch, StartRollerRun, SetBrake, GetBoostSettings,
+                 SetBoostSettings, GetKnockSettings, SetKnockSettings, LoadEngine>;
 
 struct IncomingCommand {
     std::string clientId;
@@ -118,8 +132,18 @@ struct LaunchSettingsData {
     LaunchSettings settings;
 };
 
+struct BoostSettingsData {
+    BoostSettings settings;
+};
+struct KnockSettingsData {
+    KnockSettings settings;
+};
+/// Another engine runs now; sent to all clients as `hello`.
+struct EngineChanged {};
+
 using OutgoingPayload = std::variant<Ack, ErrorReply, TableData, DynoProgress, DynoResult,
-                                     OverrunSettingsData, LaunchSettingsData, RollerResult>;
+                                     OverrunSettingsData, LaunchSettingsData, RollerResult,
+                                     BoostSettingsData, KnockSettingsData, EngineChanged>;
 
 struct OutgoingMessage {
     std::string clientId; // empty = broadcast to all clients
@@ -152,13 +176,17 @@ struct StateSnapshot {
     bool launchSwitch = false; // launch button held (ignored during a dyno sweep)
     bool launchActive = false; // launch control works (enabled, switch held, throttle open)
     bool sparkCut = false;     // launch control cuts the spark right now
-    // Agreed fields for later iterations (plan.md §11); empty = not available (sent as null).
+    // Empty = the engine has no such part (sent as null).
     // Charging (iteration 8):
-    std::optional<double> intakeTemperature_K; // after the intercooler; null = ambient model
-    std::optional<double> boostPressure_Pa;    // gauge pressure above ambient
-    std::optional<double> turboSpeed_rad_s;    // turbocharger shaft speed
-    std::optional<double> wastegateDuty;       // 0..1
-    double knockRetard_deg = 0.0;              // ignition taken back by the knock control
+    double intakeTemperature_K = 0.0;       // manifold, after the intercooler
+    std::optional<double> boostPressure_Pa; // gauge pressure above ambient
+    std::optional<double> turboSpeed_rad_s; // turbocharger shaft speed
+    std::optional<double> wastegateDuty;    // 0..1
+    std::optional<double> boostTarget_Pa;   // gauge pressure the ECU aims for
+    bool blowOffActive = false;             // blow-off valve lets air out
+    bool compressorSurge = false;           // reversed flow through the compressor
+    double knockIndex = 0.0;                // 0 = no knock (research.md §4.3)
+    double knockRetard_deg = 0.0;           // ignition taken back by the knock control
     // Drivetrain (iteration 10):
     std::optional<int> gear;                // 0 = neutral, 1.. = forward gears
     std::optional<double> clutchEngagement; // 0 = open (pedal pressed) .. 1 = closed

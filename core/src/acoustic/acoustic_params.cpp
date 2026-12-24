@@ -14,22 +14,50 @@ double radSToRpm(double speed_rad_s) {
     return speed_rad_s * kSecondsPerMinute / (2.0 * std::numbers::pi);
 }
 
+float level(double value, double full) {
+    return static_cast<float>(std::clamp(value / full, 0.0, 1.0));
+}
+
+/// research.md §6.6: whistle grows with pressure and flow, blow-off and surge with their flows.
+ChargerTarget chargerTargetFor(const AcousticParams& params) {
+    ChargerTarget target;
+    if (!params.turbo) {
+        return target;
+    }
+    target.whistleFrequency_Hz =
+        kWhistleTonesPerRevolution * params.turboSpeed_rad_s / (2.0 * std::numbers::pi);
+    target.whistleLevel =
+        std::sqrt(level(params.compressorPressureRatio - 1.0, kFullWhistlePressureRise) *
+                  level(params.compressorFlow_kg_s, kFullWhistleFlow_kg_s));
+    const float jet = level(params.blowOffFlow_kg_s, kFullBlowOffFlow_kg_s);
+    target.blowOffLevel =
+        jet * jet *
+        (params.blowOffToAtmosphere ? 1.0F : static_cast<float>(kRecirculatedBlowOffLevel));
+    target.surgeLevel = level(-params.compressorFlow_kg_s, kFullSurgeFlow_kg_s);
+    return target;
+}
+
 } // namespace
 
 SoundTarget soundTargetFor(const AcousticParams& params) noexcept {
     SoundTarget target;
     target.speed_rpm = std::max(0.0, radSToRpm(params.speed_rad_s));
     target.afterburnRate = static_cast<float>(std::clamp(params.afterburnRate, 0.0, 1.0));
+    target.charger = chargerTargetFor(params);
+    const float tone = params.turbo ? kTurbineBrightness : 1.0F;
     if (params.fuelCut || !std::isfinite(params.lambda)) {
         target.load = 0.0F; // PulseSource keeps a minimum amplitude for the pumping pulses
-        target.brightness = kFuelCutBrightness;
+        target.brightness = kFuelCutBrightness * tone;
         return target;
     }
     const double retard = std::max(0.0, params.ignitionRetard_deg);
-    const double charge = std::clamp(params.chargeRatio, 0.0, 1.0);
+    const double charge =
+        params.turbo ? kTurbineAmplitude * std::clamp(params.chargeRatio, 0.0, kMaxChargeRatio)
+                     : std::clamp(params.chargeRatio, 0.0, 1.0);
     // research.md §2.7/§6.2: later combustion -> more pressure left at EVO, slower burn.
     target.load = static_cast<float>(charge * (1.0 + kRetardAmplitudeGain_per_deg * retard));
-    target.brightness = static_cast<float>(std::exp(-retard / kRetardDullness_deg));
+    const double dullingRetard = params.turbo ? kTurboRetardShare * retard : retard;
+    target.brightness = static_cast<float>(std::exp(-dullingRetard / kRetardDullness_deg)) * tone;
     const double leanness = std::max(0.0, params.lambda - kLeanRoughnessThreshold);
     target.cycleVariation = std::min(PulseSource::kDefaultAmplitudeVariation +
                                          static_cast<float>(kLeanRoughnessGain * leanness),

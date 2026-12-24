@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 namespace simcore {
 
@@ -27,8 +28,8 @@ std::optional<std::string> originOf(const ix::WebSocketOpenInfo& openInfo) {
 
 } // namespace
 
-WebSocketServer::WebSocketServer(MessageBus& bus, const ProtocolCodec& codec, int port)
-    : bus_(bus), codec_(codec), port_(port) {
+WebSocketServer::WebSocketServer(MessageBus& bus, CodecPtr codec, int port)
+    : bus_(bus), codec_(std::move(codec)), port_(port) {
     ix::initNetSystem(); // required on Windows, no-op elsewhere
 }
 
@@ -79,6 +80,16 @@ void WebSocketServer::stop() {
     clients_.clear();
 }
 
+void WebSocketServer::setCodec(CodecPtr codec) {
+    const std::lock_guard<std::mutex> lock(codecMutex_);
+    codec_ = std::move(codec);
+}
+
+WebSocketServer::CodecPtr WebSocketServer::codec() {
+    const std::lock_guard<std::mutex> lock(codecMutex_);
+    return codec_;
+}
+
 std::size_t WebSocketServer::clientCount() {
     const std::lock_guard<std::mutex> lock(clientsMutex_);
     return clients_.size();
@@ -96,7 +107,7 @@ void WebSocketServer::onOpen(const std::string& clientId, ix::WebSocket& socket,
         const std::lock_guard<std::mutex> lock(clientsMutex_);
         clients_[clientId] = &socket;
     }
-    socket.sendText(codec_.encodeHello());
+    socket.sendText(codec()->encodeHello());
 }
 
 bool WebSocketServer::isRegistered(const std::string& clientId) {
@@ -114,13 +125,14 @@ void WebSocketServer::onText(const std::string& clientId, ix::WebSocket& socket,
     if (!isRegistered(clientId)) {
         return; // rejected origin; frames may still arrive until the close completes
     }
-    DecodeResult decoded = codec_.decode(text, clientId);
+    DecodeResult decoded = codec()->decode(text, clientId);
     if (!decoded.command) {
-        socket.sendText(codec_.encodeError(decoded.requestId, decoded.error));
+        socket.sendText(codec()->encodeError(decoded.requestId, decoded.error));
         return;
     }
     if (!bus_.submit(std::move(*decoded.command))) {
-        socket.sendText(codec_.encodeError(decoded.requestId, "simulation busy, command dropped"));
+        socket.sendText(
+            codec()->encodeError(decoded.requestId, "simulation busy, command dropped"));
     }
 }
 
@@ -129,7 +141,7 @@ void WebSocketServer::publishLoop() {
     StateSnapshot state;
     while (running_) {
         while (const std::optional<OutgoingMessage> message = bus_.nextOutgoing()) {
-            const std::string text = codec_.encode(*message);
+            const std::string text = codec()->encode(*message);
             if (message->clientId.empty()) {
                 broadcast(text);
             } else {
@@ -137,7 +149,7 @@ void WebSocketServer::publishLoop() {
             }
         }
         if (bus_.latestState(state)) {
-            broadcast(codec_.encodeState(state));
+            broadcast(codec()->encodeState(state));
         }
         nextTick += kPublishInterval;
         std::this_thread::sleep_until(nextTick);

@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "type": "knockSettings",
+  "payload": {
+    "controlEnabled": true,
+    "octane_RON": 95.0
+  }
+}

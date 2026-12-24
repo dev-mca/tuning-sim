@@ -67,4 +67,16 @@ inline constexpr int kDriveTopGear = 3;
                                                   std::uint32_t sampleRate = 48000,
                                                   std::uint32_t seed = 1);
 
+/// Throttle on and off in third gear on the rollers: spool-up, then lift-off with the blow-off
+/// valve (or compressor surge without one), three times in 11 s.
+inline constexpr double kBoostScenarioDuration_s = 11.0;
+inline constexpr int kBoostScenarioGear = 3;
+inline constexpr double kBoostScenarioStart_rpm = 2800.0;
+[[nodiscard]] double boostScenarioThrottle(double time_s) noexcept;
+
+[[nodiscard]] std::vector<float> renderBoostSound(const EngineDefinition& definition,
+                                                  BlowOffType blowOff,
+                                                  std::uint32_t sampleRate = 48000,
+                                                  std::uint32_t seed = 1);
+
 } // namespace simcore

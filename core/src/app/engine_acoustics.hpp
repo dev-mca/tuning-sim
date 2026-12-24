@@ -15,8 +15,9 @@ namespace simcore {
 [[nodiscard]] acoustic::LayoutSpec exhaustLayout(const EngineDefinition& definition);
 
 /// Acoustic parameters of one simulation step (research.md §6.2 step 3).
-[[nodiscard]] acoustic::AcousticParams acousticParams(const SimulationState& state,
-                                                      const EngineDefinition& definition) noexcept;
+[[nodiscard]] acoustic::AcousticParams
+acousticParams(const SimulationState& state, const EngineDefinition& definition,
+               BlowOffType blowOff = BlowOffType::Atmospheric) noexcept;
 
 /// Stereo position of the group outlets when the groups are not merged (e.g. V8 banks).
 inline constexpr float kOutletPanSpread = 0.6F;

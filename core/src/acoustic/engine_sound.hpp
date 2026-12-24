@@ -1,6 +1,7 @@
 #pragma once
 
 #include "acoustic/afterburn.hpp"
+#include "acoustic/charger_sound.hpp"
 #include "acoustic/exhaust_network.hpp"
 #include "acoustic/layout.hpp"
 #include "acoustic/pulse_source.hpp"
@@ -26,6 +27,7 @@ struct SoundTarget {
     float cycleVariation = PulseSource::kDefaultAmplitudeVariation;
     /// Probability (0..1) that an exhaust valve opening is followed by an afterburn bang.
     float afterburnRate = 0.0F;
+    ChargerTarget charger{}; // silent without a charger
 };
 
 /// Complete exhaust sound of one engine layout (research.md §6.2-6.4, §6.8).
@@ -82,6 +84,7 @@ private:
     float sampleRate_;
     PulseSource pulses_;
     AfterburnSource afterburn_;
+    ChargerSound charger_;
     ExhaustNetwork exhaust_;
     std::vector<float> sources_; // one value per cylinder, reused every sample
     SlewSmoother speed_;

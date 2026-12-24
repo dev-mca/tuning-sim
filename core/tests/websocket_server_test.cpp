@@ -116,7 +116,7 @@ bool hasType(const json& message, const char* type) {
 TEST_CASE("client receives hello and state, commands change the simulation") {
     const LoadedEngine& engine = test::referenceEngine();
     auto bus = std::make_unique<MessageBus>();
-    const ProtocolCodec codec(engine);
+    const auto codec = std::make_shared<const ProtocolCodec>(engine);
     SimulationService service(engine, *bus, *bus);
     SteadyClock clock;
     RealtimeRunner runner(service, clock);
@@ -188,7 +188,7 @@ TEST_CASE("foreign web page origins are refused, the UI origin connects") {
     constexpr std::uint16_t kPolicyViolation = 1008; // RFC 6455 §7.4.1
     const LoadedEngine& engine = test::referenceEngine();
     auto bus = std::make_unique<MessageBus>();
-    const ProtocolCodec codec(engine);
+    const auto codec = std::make_shared<const ProtocolCodec>(engine);
     WebSocketServer server(*bus, codec, kTestPort);
     REQUIRE(server.start().empty());
 

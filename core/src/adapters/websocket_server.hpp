@@ -28,7 +28,9 @@ public:
     static constexpr int kDefaultPort = 47800; // docs/plan.md §6
     static constexpr const char* kHost = "127.0.0.1";
 
-    WebSocketServer(MessageBus& bus, const ProtocolCodec& codec, int port = kDefaultPort);
+    using CodecPtr = std::shared_ptr<const ProtocolCodec>;
+
+    WebSocketServer(MessageBus& bus, CodecPtr codec, int port = kDefaultPort);
     ~WebSocketServer();
     WebSocketServer(const WebSocketServer&) = delete;
     WebSocketServer& operator=(const WebSocketServer&) = delete;
@@ -36,11 +38,14 @@ public:
     /// Binds the port and starts serving; returns an error text on failure.
     [[nodiscard]] std::string start();
     void stop();
+    /// Another engine: from now on messages are encoded and decoded with its tables.
+    void setCodec(CodecPtr codec);
 
     [[nodiscard]] int port() const noexcept { return port_; }
     [[nodiscard]] std::size_t clientCount();
 
 private:
+    [[nodiscard]] CodecPtr codec();
     void onOpen(const std::string& clientId, ix::WebSocket& socket,
                 const std::optional<std::string>& origin);
     [[nodiscard]] bool isRegistered(const std::string& clientId);
@@ -51,7 +56,8 @@ private:
     void broadcast(const std::string& text);
 
     MessageBus& bus_;
-    const ProtocolCodec& codec_;
+    std::mutex codecMutex_;
+    CodecPtr codec_;
     int port_;
     std::unique_ptr<ix::WebSocketServer> server_;
     std::mutex clientsMutex_;

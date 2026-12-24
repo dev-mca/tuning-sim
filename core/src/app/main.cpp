@@ -4,21 +4,18 @@
 #include "adapters/audio_output.hpp"
 #include "adapters/json_file_repository.hpp"
 #include "adapters/message_bus.hpp"
-#include "adapters/protocol.hpp"
 #include "adapters/steady_clock.hpp"
 #include "adapters/sweep_csv.hpp"
 #include "adapters/wav_writer.hpp"
 #include "adapters/websocket_server.hpp"
 #include "app/cli.hpp"
-#include "app/engine_acoustics.hpp"
-#include "app/realtime_runner.hpp"
-#include "app/simulation_service.hpp"
-#include "app/sound_renderer.hpp"
+#include "app/engine_host.hpp"
 #include "app/sound_sweep.hpp"
 #include "domain/common/units.hpp"
 #include "domain/dyno/dyno.hpp"
 #include "simcore/version.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <csignal>
@@ -28,6 +25,7 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -55,12 +53,13 @@ int runSweepToStdout(const CliOptions& options, const LoadedEngine& engine) {
 }
 
 constexpr std::uint32_t kSampleRate = 48000; // plan.md §2.2
-constexpr std::uint32_t kSoundSeed = 1;
 constexpr std::uint16_t kStereo = 2;
 
 int runSoundSweep(const CliOptions& options, const LoadedEngine& engine) {
     SoundSweepOptions sound;
-    sound.sweep = {options.sweepFrom_rpm, options.sweepTo_rpm};
+    // The brake cannot hold an engine above its own rev limiter.
+    const double revLimit_rpm = units::radSToRpm(engine.definition.revLimit_rad_s);
+    sound.sweep = {options.sweepFrom_rpm, std::min(options.sweepTo_rpm, revLimit_rpm)};
     sound.sweep.rate_rpm_s = options.sweepRate_rpm_s.value_or(kDefaultSweepRate_rpm_s);
     sound.ignitionOffset_deg = options.ignitionOffset_deg;
     sound.sampleRate = kSampleRate;
@@ -117,43 +116,52 @@ int runSoundDrive(const CliOptions& options, const LoadedEngine& engine) {
     return 0;
 }
 
-int serve(const CliOptions& options, const LoadedEngine& engine) {
-    constexpr auto kMainLoopInterval = std::chrono::milliseconds(100);
-    auto bus = std::make_unique<MessageBus>(); // large queues: keep them off the stack
-    SoundRenderer sound(exhaustLayout(engine.definition), static_cast<float>(kSampleRate),
-                        kSoundSeed);
-    std::unique_ptr<AudioOutput> audio;
-    AudioInfo audioInfo{false, "disabled with --no-audio"};
-    if (options.audio) {
-        audio = std::make_unique<AudioOutput>(sound, kSampleRate);
-        audioInfo = audio->info();
+int runSoundBoost(const CliOptions& options, const LoadedEngine& engine) {
+    const std::vector<float> samples =
+        renderBoostSound(engine.definition, options.blowOff, kSampleRate);
+    if (!writeWav16(options.soundBoostFile, samples, kStereo, kSampleRate)) {
+        std::cerr << "error: cannot write " << options.soundBoostFile << '\n';
+        return 1;
     }
-    const ProtocolCodec codec(engine, audioInfo);
-    SimulationService service(engine, *bus, *bus, &sound);
+    std::cout << "wrote " << options.soundBoostFile << " ("
+              << static_cast<double>(samples.size() / kStereo) / kSampleRate << " s)\n";
+    return 0;
+}
+
+int serve(const CliOptions& options, const JsonFileRepository& repository) {
+    constexpr auto kMainLoopInterval = std::chrono::milliseconds(20);
+    auto bus = std::make_unique<MessageBus>(); // large queues: keep them off the stack
     SteadyClock clock;
-    RealtimeRunner runner(service, clock);
-    WebSocketServer server(*bus, codec, options.port);
+    EngineHost::AudioFactory openAudio;
+    if (options.audio) {
+        openAudio = [](IAudioRenderer& renderer) {
+            return std::make_unique<AudioOutput>(renderer, kSampleRate);
+        };
+    }
+    EngineHost host({repository, *bus, *bus, clock, openAudio, kSampleRate}, options.engineId);
+    WebSocketServer server(*bus, host.codec(), options.port);
 
     if (const std::string error = server.start(); !error.empty()) {
         std::cerr << "error: cannot listen on " << WebSocketServer::kHost << ':' << options.port
                   << ": " << error << '\n';
         return 1;
     }
-    runner.start();
-    std::cout << versionBanner() << " - engine " << engine.definition.id << '\n'
+    host.start();
+    const AudioInfo& audio = host.audioInfo();
+    std::cout << versionBanner() << " - engine " << options.engineId << '\n'
               << "listening on ws://" << WebSocketServer::kHost << ':' << options.port
               << " (Ctrl+C to stop)\n"
-              << "audio: " << (audioInfo.available ? "" : "off, ") << audioInfo.device << std::endl;
+              << "audio: " << (audio.available ? "" : "off, ") << audio.device << std::endl;
 
     std::signal(SIGINT, onSignal);
     std::signal(SIGTERM, onSignal);
     while (!gStopRequested) {
+        host.applyPending([&](EngineHost::CodecPtr codec) { server.setCodec(std::move(codec)); });
         std::this_thread::sleep_for(kMainLoopInterval);
     }
     std::cout << "\nstopping" << std::endl;
     server.stop(); // stop the network first: no new commands
-    runner.stop();
-    audio.reset(); // stop the audio callback before the renderer goes away
+    host.stop();
     return 0;
 }
 
@@ -177,6 +185,9 @@ int main(int argc, char** argv) {
     }
     try {
         const JsonFileRepository repository(sharedDirectory(options));
+        if (options.mode == CliMode::Serve) {
+            return serve(options, repository);
+        }
         const LoadedEngine engine = repository.load(options.engineId);
         switch (options.mode) {
         case CliMode::Sweep:
@@ -189,8 +200,10 @@ int main(int argc, char** argv) {
             return runSoundLaunch(options, engine);
         case CliMode::SoundDrive:
             return runSoundDrive(options, engine);
+        case CliMode::SoundBoost:
+            return runSoundBoost(options, engine);
         default:
-            return serve(options, engine);
+            return 0; // serve, help and version are handled above
         }
     } catch (const std::exception& error) {
         std::cerr << "error: " << error.what() << '\n';

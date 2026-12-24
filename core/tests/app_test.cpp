@@ -103,3 +103,13 @@ TEST_CASE("invalid command lines are rejected with a message") {
         CHECK_FALSE(result.error.empty());
     }
 }
+
+TEST_CASE("--sound-boost takes the blow-off valve type") {
+    const CliParseResult result = parseCommandLine(
+        {"--engine", "i6_30_turbo", "--sound-boost", "b.wav", "--blow-off", "none"});
+    REQUIRE(result.options.has_value());
+    CHECK(result.options->mode == CliMode::SoundBoost);
+    CHECK(result.options->soundBoostFile == "b.wav");
+    CHECK(result.options->blowOff == BlowOffType::None);
+    CHECK_FALSE(parseCommandLine({"--blow-off", "loud"}).options.has_value());
+}

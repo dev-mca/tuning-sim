@@ -319,3 +319,56 @@ TEST_CASE("the brake pedal is clamped, applied and reported") {
     CHECK(bus.lastState.brake == 0.5);
     CHECK(service.car().drivetrain().state().brake == 0.5);
 }
+
+TEST_CASE("a turbo engine reports boost and offers its boost tables") {
+    FakeBus bus;
+    SimulationService service(test::loadEngine("i6_30_turbo"), bus, bus);
+    bus.push(GetTable{"boostTarget"});
+    bus.push(SetTableCells{"wastegateDuty", {{0, 0, 0.5}}});
+    bus.push(SetTableCells{"iatIgnitionCorrection", {{0, 0, -1.0}}});
+    runSteps(service, 100);
+    CHECK(bus.count<TableData>() == 1);
+    CHECK(bus.count<Ack>() == 2);
+    REQUIRE(bus.lastState.boostPressure_Pa.has_value());
+    CHECK(bus.lastState.turboSpeed_rad_s.value_or(0.0) > 0.0);
+    CHECK(bus.lastState.boostTarget_Pa.has_value());
+    CHECK(bus.lastState.wastegateDuty.has_value());
+}
+
+TEST_CASE("a naturally aspirated engine has no boost tables and no boost") {
+    FakeBus bus;
+    SimulationService service(test::referenceEngine(), bus, bus);
+    bus.push(GetTable{"boostTarget"});
+    runSteps(service, 1);
+    CHECK(bus.count<ErrorReply>() == 1);
+    CHECK_FALSE(bus.lastState.boostPressure_Pa.has_value());
+}
+
+TEST_CASE("boost and knock settings are validated, applied and broadcast") {
+    FakeBus bus;
+    SimulationService service(test::loadEngine("i6_30_turbo"), bus, bus);
+    BoostSettings boost;
+    boost.blowOff = BlowOffType::None;
+    bus.push(SetBoostSettings{boost});
+    boost.kp_per_Pa = -1.0;
+    bus.push(SetBoostSettings{boost});
+    bus.push(SetKnockSettings{{false, 102.0}});
+    bus.push(SetKnockSettings{{true, 20.0}});
+    service.step();
+    CHECK(bus.count<Ack>() == 2);
+    CHECK(bus.count<ErrorReply>() == 2);
+    CHECK(bus.count<BoostSettingsData>() == 1);
+    CHECK(bus.count<KnockSettingsData>() == 1);
+    const Tune& tune = service.simulation().ecu().tune();
+    CHECK(tune.boost.blowOff == BlowOffType::None);
+    CHECK(tune.boost.kp_per_Pa > 0.0);
+    CHECK(tune.knock.octane_RON == 102.0);
+}
+
+TEST_CASE("without an engine switch loadEngine is an error") {
+    FakeBus bus;
+    SimulationService service(test::referenceEngine(), bus, bus);
+    bus.push(LoadEngine{"i6_30_turbo"});
+    service.step();
+    CHECK(bus.count<ErrorReply>() == 1);
+}

@@ -24,7 +24,9 @@ add_executable(simcore_tests
   acoustic/afterburn_test.cpp
   engine_acoustics_test.cpp
   sound_acceptance_test.cpp
-  json_repository_test.cpp)
+  charging_test.cpp
+  charger_sound_test.cpp
+  engine_host_test.cpp)
 target_link_libraries(simcore_tests PRIVATE
   simcore_lib
   simcore_warnings
