@@ -235,7 +235,7 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 | 7b | Pops & Bangs im Schub (vorgezogen aus 10) | P1 | – | ✅ |
 | 7c | 2-Step im Stand (vorgezogen aus 10) | P1 | – | ✅ |
 | 10a | Protokoll-Vertrag und vereinbarte State-Felder (Vorbereitung 8/10) | P2 | – | ✅ |
-| 8 | Turbo + Klopfen + Turbo-Sound | P2 | Regelungstechnik | ⬜ |
+| 8 | Turbo + Klopfen + Turbo-Sound | P2 | Regelungstechnik | ✅ |
 | 9 | Kompressor/Supercharger | P2 | – | ⬜ |
 | 10 | Antriebsstrang, Rollenprüfstand, Launch/Flat Shift/Pops | P3 | – | ✅ |
 | 10b | Bremse, Leertaste scrollt nicht mehr (Wunsch des Nutzers) | P3 | – | ✅ |
@@ -332,6 +332,7 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 - Sound: Verdichterpfeifen, BOV-Abblasen, Verdichterpumpen ohne BOV, gedämpfter Auspuffklang hinter der Turbine.
 - Presets `i6_30_turbo`, `i4_20_turbo`; Gauges Turbo-Drehzahl, Wastegate-Duty.
 **Abnahme:** Turboloch sichtbar und hörbar; schlecht eingestellter PID schwingt; zu viel Frühzündung unter Boost führt zu Klopfen und Leistungsverlust.
+**Umgesetzt (2026-12-24):** ADR 0016. Pumpen entsteht aus dem Greitzer-Modell, nicht aus einem Effekt. `i6_30_turbo` 440 Nm / 248 kW bei 175 kPa, `i4_20_turbo` 304 Nm / 164 kW bei 195 kPa. Turboloch: 1,76 s bis 90 % Ladedruck bei 2000/min, 0,42 s bei 4500/min. Falscher PID schwingt um 39 kPa; +3° Zündung klopft, die Klopfregelung fängt es ab. Neue Golden Files (zwei Sweeps, ein Ladedruck-Übergang), C++ bitgleich. Motorwechsel zur Laufzeit mit `loadEngine`; UI mit Motorauswahl, Panels «Boost» und «Fuel & knock». Livengood-Wu im 0D-Lab bestätigt die einfache Klopfgrenze. Hören: `simcore --engine i6_30_turbo --sound-boost out.wav`.
 
 ### Iteration 9 – Kompressor/Supercharger
 - Verdrängerlader (Roots/Schraube) und Zentrifugalkompressor, Riemenübersetzung, Antriebsleistung, Bypass.
@@ -403,10 +404,8 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 - .msq: mit echter TunerStudio-Datei prüfen (Zeilenreihenfolge), stoich aus der Datei statt 14,7
 - Tauri: simcore-Adresse zur Laufzeit statt beim Build, Sidecar umbenennen (`/usr/bin/simcore`), CI-Job für `app/`, AppImage, Lizenzliste per `cargo about`
 - 0D: Ventildaten (`valves`) in die Motordatei, Woschni-Verbrennungsterm, Brenndauer-Tabelle
-- `core/tests/CMakeLists.txt` nennt `json_repository_test.cpp` doppelt
 - Flat Shift: Knaller in der Schaltpause sind leise (Spitzen ~0,1 gegenüber ~0,4 beim 2-Step), Nachverbrennungsstärke für kurze Zündunterbrechungen nachstimmen
 - Rollenlauf im 4. Gang dauert in Echtzeit ~37 s; optional ein Trägheits-Prüfstand ohne Fahrwiderstand (schneller) oder ein «Zeitraffer»
-- Höchster Gang in der UI fest auf 6 (`MAX_GEAR`); besser im `hello` mitschicken
 - Fake-Quelle: Antrieb nur angedeutet (kein Kupplungsschlupf, Rollenlauf = Motorkurve × η)
 - Fahrzeugdaten in eine eigene Datei `shared/vehicles/` auslagern, wenn es mehrere Autos gibt
 
