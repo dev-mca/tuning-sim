@@ -4,6 +4,7 @@ import type {
   KnockSettings,
   LaunchSettings,
   OverrunSettings,
+  ExhaustSettings,
   SuperchargerSettings,
   TableData,
   TableId,
@@ -40,12 +41,14 @@ export interface TuneFile {
   knock?: KnockSettings;
   /** Supercharger pulley; optional, since iteration 9. */
   supercharger?: SuperchargerSettings;
+  /** Exhaust manifold and pulse model; optional, since iteration 11. */
+  exhaust?: ExhaustSettings;
 }
 
 /** ECU settings besides the tables; all optional, see TuneFile. */
 export type TuneSettings = Pick<
   TuneFile,
-  'overrun' | 'launch' | 'boost' | 'knock' | 'supercharger'
+  'overrun' | 'launch' | 'boost' | 'knock' | 'supercharger' | 'exhaust'
 >;
 
 /** A tune file that cannot be used; the message is shown to the user. */
@@ -136,6 +139,9 @@ export function parseTuneFile(text: string): TuneFile {
     !(isRecord(data.supercharger) && Number.isFinite(data.supercharger.beltRatio))
   ) {
     throw new TuneFileError('supercharger settings are malformed');
+  }
+  if (data.exhaust !== undefined && !isExhaustSettings(data.exhaust)) {
+    throw new TuneFileError('exhaust settings are malformed');
   }
   return data as unknown as TuneFile;
 }
@@ -251,6 +257,14 @@ function isKnockSettings(value: unknown): value is KnockSettings {
     isRecord(value) &&
     typeof value.controlEnabled === 'boolean' &&
     Number.isFinite(value.octane_RON)
+  );
+}
+
+function isExhaustSettings(value: unknown): value is ExhaustSettings {
+  return (
+    isRecord(value) &&
+    Number.isFinite(value.primaryLength_m) &&
+    (value.pulseModel === 'classic' || value.pulseModel === 'gasDynamics')
   );
 }
 

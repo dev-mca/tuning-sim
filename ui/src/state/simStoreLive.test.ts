@@ -516,4 +516,33 @@ describe('changing the engine', () => {
     store.revertToOriginal();
     expect(store.getSnapshot().supercharger).toEqual({ beltRatio: 2.2 });
   });
+
+  it('changes the exhaust header and reverts only its length', () => {
+    const { source, store } = connected();
+    expect(source.sentOfType('getExhaustSettings')).toHaveLength(1);
+    store.setExhaust({ primaryLength_m: 0.9, pulseModel: 'classic' });
+    expect(source.sentOfType('setExhaustSettings')).toHaveLength(0); // nothing known yet
+
+    const stock = { stockPrimaryLength_m: 0.55, affectsTorque: true };
+    source.server({
+      type: 'exhaustSettings',
+      payload: { primaryLength_m: 0.55, pulseModel: 'classic', ...stock },
+    });
+    store.setExhaust({ primaryLength_m: 0.95, pulseModel: 'gasDynamics' });
+    expect(store.getSnapshot().exhaust).toEqual({
+      primaryLength_m: 0.95,
+      pulseModel: 'gasDynamics',
+      ...stock,
+    });
+
+    const id = source.sentOfType('setExhaustSettings')[0]?.id;
+    source.server({ type: 'error', id, payload: { message: 'too long' } });
+    expect(source.sentOfType('getExhaustSettings')).toHaveLength(2);
+
+    store.revertToOriginal();
+    expect(source.sentOfType('setExhaustSettings').at(-1)?.payload).toEqual({
+      primaryLength_m: 0.55,
+      pulseModel: 'gasDynamics',
+    });
+  });
 });

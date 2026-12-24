@@ -195,6 +195,22 @@ export interface SuperchargerSettings {
   beltRatio: number;
 }
 
+/** classic: synthetic exhaust pulse; gasDynamics: pulse computed by the 0D cylinder model. */
+export type PulseModel = 'classic' | 'gasDynamics';
+
+/** Exhaust hardware (iteration 11, research.md §7.5, §7.6a). */
+export interface ExhaustSettings {
+  /** Mean length of the header primaries. */
+  primaryLength_m: number;
+  pulseModel: PulseModel;
+}
+
+export interface ExhaustSettingsPayload extends ExhaustSettings {
+  stockPrimaryLength_m: number;
+  /** false with a turbo: the turbine damps the waves, so only the sound changes. */
+  affectsTorque: boolean;
+}
+
 export interface DynoProgressPayload {
   progress: number;
   rpm: number;
@@ -243,6 +259,8 @@ export type BoostSettingsMessage = Envelope<'boostSettings', BoostSettings>;
 export type KnockSettingsMessage = Envelope<'knockSettings', KnockSettings>;
 export type SuperchargerSettingsMessage = Envelope<'superchargerSettings', SuperchargerSettings>;
 
+export type ExhaustSettingsMessage = Envelope<'exhaustSettings', ExhaustSettingsPayload>;
+
 /** Everything simcore can send to the UI. */
 export type ServerMessage =
   | HelloMessage
@@ -256,7 +274,8 @@ export type ServerMessage =
   | LaunchSettingsMessage
   | BoostSettingsMessage
   | KnockSettingsMessage
-  | SuperchargerSettingsMessage;
+  | SuperchargerSettingsMessage
+  | ExhaustSettingsMessage;
 
 export interface StartRollerRunPayload {
   gear: number;
@@ -294,6 +313,8 @@ export type ClientMessage =
   | Envelope<'setKnockSettings', KnockSettings>
   | Envelope<'getSuperchargerSettings', Record<string, never>>
   | Envelope<'setSuperchargerSettings', SuperchargerSettings>
+  | Envelope<'getExhaustSettings', Record<string, never>>
+  | Envelope<'setExhaustSettings', ExhaustSettings>
   | Envelope<'loadEngine', { id: string }>;
 
 /** Volume 0..1; mute keeps the volume for later. */

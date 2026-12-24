@@ -194,4 +194,28 @@ describe('UI store against a live simcore', () => {
     },
     2 * TIMEOUT_MS,
   );
+
+  it(
+    'a longer exhaust header changes the torque curve and the lambda',
+    async () => {
+      const exhaust = await waitFor('the exhaust', () => store.getSnapshot().exhaust);
+      const run = async () => {
+        const runs = store.getSnapshot().runs.length;
+        store.startSweep({ rpmFrom: 5200, rpmTo: 5800, rate_rpm_s: 600, pedal: 1 });
+        const { result } = await waitFor('the run', () => store.getSnapshot().runs[runs]);
+        return result;
+      };
+      const stock = await run();
+      store.setExhaust({ primaryLength_m: 0.95, pulseModel: 'classic' });
+      const longPipes = await run();
+      store.setExhaust({
+        primaryLength_m: exhaust.stockPrimaryLength_m,
+        pulseModel: exhaust.pulseModel,
+      });
+      expect(Math.max(...longPipes.torque_Nm)).toBeGreaterThan(Math.max(...stock.torque_Nm) + 5);
+      // More air than the ECU expects: the mixture gets leaner until the VE table is corrected.
+      expect(longPipes.lambda.at(-1)).toBeGreaterThan((stock.lambda.at(-1) ?? 0) + 0.02);
+    },
+    2 * TIMEOUT_MS,
+  );
 });

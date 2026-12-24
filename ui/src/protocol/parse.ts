@@ -14,6 +14,7 @@ const KNOWN_TYPES: ReadonlySet<string> = new Set<ServerMessage['type']>([
   'boostSettings',
   'knockSettings',
   'superchargerSettings',
+  'exhaustSettings',
 ]);
 
 export type ParseResult =
@@ -104,6 +105,12 @@ const REQUIRED_FIELDS: Readonly<
     ['octane_RON', 'number'],
   ],
   superchargerSettings: [['beltRatio', 'number']],
+  exhaustSettings: [
+    ['primaryLength_m', 'number'],
+    ['pulseModel', 'string'],
+    ['stockPrimaryLength_m', 'number'],
+    ['affectsTorque', 'boolean'],
+  ],
   dynoResult: [
     ['rpm', 'array'],
     ['torque_Nm', 'array'],
