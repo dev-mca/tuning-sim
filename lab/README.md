@@ -14,6 +14,7 @@ python3 -m venv .venv
 .venv/bin/python -m tuning_lab.report      # dyno plots -> lab/output/*.png
 .venv/bin/python -m tuning_lab.golden      # regenerate shared/golden/i6_30_na_sweep.csv
 .venv/bin/python scripts/generate_i6_30_na_tables.py   # regenerate the start tables
+.venv/bin/python scripts/generate_presets.py           # regenerate the other engines and their tables
 ```
 
 ## Modules (`src/tuning_lab/`)
@@ -27,6 +28,8 @@ python3 -m venv .venv
 | `intake.py` | Throttle as compressible orifice, manifold filling model | §2.5 |
 | `mvm.py` | Engine model: air, fuel, lambda, torque, losses, exhaust temperature | §2.1–2.10 |
 | `ecu.py` | Speed-density ECU (`Tune` = ve, lambdaTarget, ignition), rev limiter | §2.4, §3 |
+| `charging.py`, `charging_parameters.py` | Compressor, turbine, shaft, wastegate, intercooler, blow-off valve | §5 |
+| `knock.py` | Knock limit, knock index, torque loss | §4.3 |
 | `simulation.py` | Fixed 1 ms step: ECU → manifold (10 substeps) → model → crank | §2.11, §9 |
 | `dyno.py` | PI speed controller, `run_hold`, `run_sweep` with inertia correction | §2.12 |
 | `golden.py`, `report.py` | Golden CSV and plots | – |
