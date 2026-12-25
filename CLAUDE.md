@@ -123,9 +123,10 @@ CI: `.github/workflows/ci.yml` führt bei jedem Push auf `main` und `iter/**` al
 ## Aktueller Stand
 
 - Letzte Arbeit: **Welle 1 (2026-11-28)** mit 5 parallelen Agents gemerged: Origin-Check + Achsen-Rundung (core), 0D-Prototyp (lab), Tauri-Hülle `app/`, 3D-Kennfeld + .msq-Import (13 🟨). Details plan.md §8.
+- Iteration **16 – Feinschliff ✅** (2026-12-25): simcore-Neustart nach Absturz, lautere Flat-Shift-Knaller.
 - Iteration **15 – Abgassystem ✅** (2026-12-25, ADR 0021): Kat, Vorschalldämpfer und Endtopf mit Gegendruck und Klang.
 - Iteration **14 – Kaltstart ✅** (2026-12-25, ADR 0020): Motortemperatur, Kat-Heizen, Leerlauf-EGT plausibel.
-- Iteration **13 – Extras ✅** (2026-12-25, ADR 0019): 3D-Auto, 10 Motoren. Alle Iterationen aus plan.md sind damit umgesetzt.
+- Iteration **13 – Extras ✅** (2026-12-25, ADR 0019): 3D-Auto, 10 Motoren. Alle geplanten Iterationen sind damit umgesetzt, 14–16 kamen aus dem Backlog.
 - Iteration **12 – Desktop-App ✅** (2026-12-24, ADR 0009): freier Port automatisch, Sidecar `tuning-sim-simcore`, CI-Job `app`.
 - Iteration **11 – Krümmerlänge, Sound v2 ✅** (2026-12-24, ADR 0018): 0D-Modell bleibt im Lab, simcore nutzt die Tabellen `headerGain` und `exhaustPulses`.
 - Iteration **9 – Kompressor ✅** (2026-12-24, ADR 0017): Roots, Schraube, Zentrifugal; Riemenscheibe einstellbar.

@@ -120,7 +120,8 @@ void EngineSound::render(std::span<float> interleavedStereo, const SoundTarget& 
 
         const std::uint32_t opened = pulses_.process(speed, load, sources_);
         for (std::uint32_t mask = opened; mask != 0U; mask &= mask - 1U) {
-            afterburn_.onExhaustEvent(target.afterburnRate); // one chance per opened valve
+            afterburn_.onExhaustEvent(target.afterburnRate,
+                                      target.afterburnStrength); // one chance per opened valve
         }
         // Bangs bypass the tone filter: the crack must stay sharp even on a dull overrun.
         const float bang = kBangGain * afterburn_.process();

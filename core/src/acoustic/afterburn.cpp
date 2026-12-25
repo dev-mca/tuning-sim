@@ -28,7 +28,7 @@ float AfterburnSource::decayFactor(double time_s) const noexcept {
     return static_cast<float>(std::exp(-1.0 / (time_s * static_cast<double>(sampleRate_))));
 }
 
-void AfterburnSource::onExhaustEvent(float rate) noexcept {
+void AfterburnSource::onExhaustEvent(float rate, float strength) noexcept {
     if (rate <= 0.0F || uniform01() >= rate) {
         return;
     }
@@ -45,7 +45,8 @@ void AfterburnSource::onExhaustEvent(float rate) noexcept {
     bang.active = true;
     bang.age = 0.0;
     bang.delaySamples = lerp(kMinDelay_s, kMaxDelay_s) * static_cast<double>(sampleRate_);
-    bang.amplitude = kSmallAmplitude + (kBigAmplitude - kSmallAmplitude) * size * size * size;
+    const float share = strength + (1.0F - strength) * size * size * size;
+    bang.amplitude = kSmallAmplitude + (kBigAmplitude - kSmallAmplitude) * share;
     bang.crackDecay = decayFactor(lerp(kMinCrackDecay_s, kMaxCrackDecay_s));
     bang.thumpDecay = decayFactor(kThumpDecay_s);
     bang.crackEnvelope = 1.0F;

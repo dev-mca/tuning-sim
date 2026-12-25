@@ -43,6 +43,11 @@ inline constexpr double kPopFullyHot_K = 853.15; // 580 degC
 /// continuous rattle (roughly 10 per second at 6000 1/min with a strong pops tune).
 inline constexpr double kAfterburnEventShare = 0.07;
 
+/// A shift lasts only about 0.1 s and every charge leaves the cylinders completely unburnt:
+/// fewer chances, but more fuel per bang than in overrun.
+inline constexpr double kFlatShiftEventShare = 0.2;
+inline constexpr double kFlatShiftBangStrength = 0.4;
+
 /// 0 below light-off, 1 when fully hot, linear in between.
 [[nodiscard]] double catalystHotness(double catalystTemperature_K) noexcept;
 

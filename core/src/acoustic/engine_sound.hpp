@@ -27,7 +27,8 @@ struct SoundTarget {
     float cycleVariation = PulseSource::kDefaultAmplitudeVariation;
     /// Probability (0..1) that an exhaust valve opening is followed by an afterburn bang.
     float afterburnRate = 0.0F;
-    ChargerTarget charger{}; // silent without a charger
+    float afterburnStrength = 0.0F; // 0 = mostly crackles, 1 = only big bangs
+    ChargerTarget charger{};        // silent without a charger
     /// Length of the exhaust primaries relative to the layout.
     double primaryScale = 1.0;
     /// Pulse shapes from the 0D cylinder model instead of the synthetic pulse.

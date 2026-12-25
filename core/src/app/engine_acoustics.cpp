@@ -92,11 +92,13 @@ acoustic::AcousticParams acousticParams(const SimulationState& state,
     params.fuelCut = state.command.fuelCut || state.command.sparkCut;
     // Pops need fuel in overrun or a spark-cutting 2-step, late or no combustion in the
     // cylinder and a hot exhaust (research.md §2.10a, §3.4, §6.7).
-    params.afterburnRate = (state.command.overrunFueling || state.command.launchActive ||
-                            state.command.flatShiftActive)
-                               ? kAfterburnEventShare * state.engine.lateCombustionFraction *
-                                     catalystHotness(state.catalystTemperature_K)
-                               : 0.0;
+    const bool flatShift = state.command.flatShiftActive;
+    if (state.command.overrunFueling || state.command.launchActive || flatShift) {
+        params.afterburnRate = (flatShift ? kFlatShiftEventShare : kAfterburnEventShare) *
+                               state.engine.lateCombustionFraction *
+                               catalystHotness(state.catalystTemperature_K);
+        params.afterburnStrength = flatShift ? kFlatShiftBangStrength : 0.0;
+    }
     params.manifoldPressureRatio = state.manifoldPressure_Pa / constants::kAmbientPressure_Pa;
     if (exhaust) {
         params.primaryScale =

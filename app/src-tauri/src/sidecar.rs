@@ -50,10 +50,10 @@ impl fmt::Display for StartupError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Exited { status, stderr } if stderr.is_empty() => {
-                write!(f, "simcore stopped during start-up ({status})")
+                write!(f, "simcore stopped unexpectedly ({status})")
             }
             Self::Exited { status, stderr } => {
-                write!(f, "simcore stopped during start-up ({status}):\n{stderr}")
+                write!(f, "simcore stopped unexpectedly ({status}):\n{stderr}")
             }
             Self::TimedOut { address, after } => write!(
                 f,

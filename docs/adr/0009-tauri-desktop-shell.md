@@ -81,8 +81,9 @@ Abnahme: installierbares Paket für Fedora.
 - (−) Unter macOS/Windows gibt es kein `PR_SET_PDEATHSIG` und unter Windows kein SIGTERM:
   simcore würde dort nach 3 s hart beendet, und ein Absturz der Hülle liesse simcore laufen.
   Heute nur Linux im Fokus.
-- (−) Stürzt simcore während des Betriebs ab, zeigt die UI «getrennt», die Hülle startet simcore
-  nicht neu.
+- (+) Stürzt simcore im Betrieb ab, startet die Hülle es neu, höchstens dreimal pro Minute
+  (Nachtrag 2026-12-25, `restart.rs`). Die UI verbindet sich selbst wieder. simcore beginnt dabei
+  mit dem Serienstand; gespeicherte Tunes lassen sich laden.
 - (−) Das RPM installiert simcore als `/usr/bin/simcore` (Tauri legt Sidecars neben das
   Hauptprogramm). Ein generischer Name im System-`PATH`.
 - (−) `cargo build` im Ordner `app/src-tauri` braucht einen bereitgestellten Sidecar

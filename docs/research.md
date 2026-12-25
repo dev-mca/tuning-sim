@@ -433,6 +433,8 @@ Am stärksten dämpft sie bei L = c/(4f), gar nicht bei L = c/(2f). Weil sie nur
 ### 6.7 Fehlzündungen und Pops
 Unverbranntes Gemisch, das im Auspuff nachverbrennt: zusätzliche, kräftige, breitbandige Impulse (kurzer Knall), zufällig zeitversetzt nach Zündunterbrechung oder Schub mit Overrun-Map. Wahrscheinlichkeit ∝ Kraftstoff im Auspuff und Abgastemperatur.
 
+Beim **Flat Shift** ist die Zündung nur ~0,1 s weg, dafür gelangt jede Ladung ganz unverbrannt in den Auspuff: höhere Wahrscheinlichkeit pro Auslassereignis (0,2 statt 0,07) und kräftigere Knaller (nach Gehör gewählt).
+
 ### 6.8 Echtzeit-Regeln für Audio
 - Puffer 256–512 Frames bei 48 kHz (5–10 ms Latenz).
 - Im Callback: keine Allokation, keine Locks, kein Logging, keine Exceptions.

@@ -21,6 +21,7 @@ struct AcousticParams {
     bool fuelCut = false;
     /// Probability per exhaust event that unburnt mixture bangs in the exhaust (0..1).
     double afterburnRate = 0.0;
+    double afterburnStrength = 0.0; // 0..1, see SoundTarget
 
     // Charging system (research.md §6.6); all zero on a naturally aspirated engine.
     bool turbo = false;                 // the turbine damps the exhaust pulses
