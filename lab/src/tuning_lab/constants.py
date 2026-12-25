@@ -34,3 +34,6 @@ RADIANS_PER_CYCLE_4_STROKE = 4.0 * math.pi
 
 STANDARD_GRAVITY_M_S2 = 9.80665
 """Standard acceleration of gravity g [m/s^2] (rolling resistance, research.md §8.2)."""
+
+WARM_ENGINE_TEMPERATURE_K = 363.15
+"""Coolant temperature the thermostat holds (90 degC); all base maps are made for it."""

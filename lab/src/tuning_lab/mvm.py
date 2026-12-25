@@ -14,10 +14,12 @@ from tuning_lab.constants import (
     GAS_CONSTANT_AIR_J_KG_K,
     LOWER_HEATING_VALUE_GASOLINE_J_KG,
     RADIANS_PER_CYCLE_4_STROKE,
+    WARM_ENGINE_TEMPERATURE_K,
 )
 from tuning_lab.engine_definition import CombustionParameters, EngineDefinition
 from tuning_lab.knock import NO_COMBUSTION_EXCESS_DEG, knock_limit_deg, knock_torque_factor
 from tuning_lab.table import Table2D
+from tuning_lab.warm_up import coldness
 
 DEFAULT_OCTANE_RON = 95.0
 """Premium unleaded, what the engines are designed for."""
@@ -43,6 +45,8 @@ class OperatingPoint:
     octane_ron: float = DEFAULT_OCTANE_RON
     knock_index: float = 0.0
     """Knock of the running combustion (KnockDetector), 0 = none."""
+    engine_temperature_k: float = WARM_ENGINE_TEMPERATURE_K
+    """Coolant temperature; cold oil costs friction (research.md §2.10b)."""
 
 
 @dataclass(frozen=True)
@@ -102,6 +106,20 @@ def lambda_efficiency(lambda_value: float, combustion: CombustionParameters) -> 
         return 0.0
     deviation = lambda_value - combustion.lambda_optimum
     return max(0.0, 1.0 - combustion.lambda_curvature * deviation * deviation)
+
+
+def exhaust_port_temperature_k(
+    gas_k: float, wall_k: float, flow_kg_s: float, heat_loss_w_per_k: float
+) -> float:
+    """Gas behind the exhaust ports, a pipe with cooled walls (research.md §2.10).
+
+    T = T_wall + (T_gas - T_wall) exp(-UA / (mdot c_p)): little flow at idle has much time to
+    cool down, the flow at full load hardly notices the walls.
+    """
+    if flow_kg_s <= 0.0:
+        return wall_k
+    transfer_units = heat_loss_w_per_k / (flow_kg_s * CP_EXHAUST_J_KG_K)
+    return wall_k + (gas_k - wall_k) * math.exp(-transfer_units)
 
 
 class EngineModel:
@@ -209,8 +227,12 @@ class EngineModel:
             + definition.exhaust_backpressure_coefficient * exhaust_flow * exhaust_flow
             + point.turbine_pressure_rise_pa
         )
+        # §2.10b: cold oil is thick; the factor is exactly 1 for a warm engine.
+        cold_friction = 1.0 + definition.thermal.cold_friction_factor * coldness(
+            point.engine_temperature_k
+        )
         friction_torque = mean_effective_pressure_to_torque_nm(
-            definition.friction.fmep_pa(speed), self._displacement_m3
+            definition.friction.fmep_pa(speed) * cold_friction, self._displacement_m3
         )
         pumping_torque = mean_effective_pressure_to_torque_nm(
             exhaust_pressure - point.manifold_pressure_pa, self._displacement_m3
@@ -229,6 +251,12 @@ class EngineModel:
             exhaust_heat_per_cycle / (exhaust_mass_per_cycle * CP_EXHAUST_J_KG_K)
             if exhaust_mass_per_cycle > 0.0
             else 0.0
+        )
+        exhaust_temperature = exhaust_port_temperature_k(
+            exhaust_temperature,
+            point.engine_temperature_k,
+            exhaust_flow,
+            definition.thermal.exhaust_heat_loss_w_per_k,
         )
 
         # §2.10a: far behind MBT the combustion is not finished at EVO; that mixture can

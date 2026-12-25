@@ -9,6 +9,8 @@ import pytest
 from tuning_lab.golden import (
     BOOST_COLUMNS,
     BOOST_FILE_NAME,
+    COLD_START_COLUMNS,
+    COLD_START_FILE_NAME,
     COLUMNS,
     DRIVE_COLUMNS,
     DRIVE_FILE_NAME,
@@ -25,6 +27,7 @@ from tuning_lab.golden import (
     SUPERCHARGER_FILE_NAME,
     GoldenSweepSpec,
     render_boost_csv,
+    render_cold_start_csv,
     render_drive_csv,
     render_golden_csv,
     render_launch_csv,
@@ -87,6 +90,7 @@ def test_launch_golden_file_is_up_to_date() -> None:
         (DRIVE_FILE_NAME, DRIVE_COLUMNS, render_drive_csv, 200),  # 10 s, one row every 50 ms
         (BOOST_FILE_NAME, BOOST_COLUMNS, render_boost_csv, 250),  # 5 s, one row every 20 ms
         (SUPERCHARGER_FILE_NAME, SUPERCHARGER_COLUMNS, render_supercharger_csv, 200),
+        (COLD_START_FILE_NAME, COLD_START_COLUMNS, render_cold_start_csv, 200),  # 20 s, 100 ms
     ],
 )
 def test_scenario_golden_files_are_up_to_date(

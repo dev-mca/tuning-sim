@@ -55,13 +55,28 @@
     "closedThrottle": 0.02
   },
   "afterburn": {
-    "_assumption": "research.md §2.10a: share of fuel still burning at EVO grows above 25 deg retard vs MBT (idle torque reserve is 20 deg and must not count), up to 60 % at 37 deg; half of it burns in the exhaust; catalyst follows the exhaust temperature with 10 s. Tuned assumptions [prüfen]. The catalyst starts warm (engine already driven), but below the light-off for pops.",
+    "_assumption": "research.md §2.10a: share of fuel still burning at EVO grows above 25 deg retard vs MBT (idle torque reserve is 20 deg and must not count), up to 60 % at 37 deg; half of it burns in the exhaust; catalyst follows the exhaust temperature with 10 s. Tuned assumptions [prüfen]. The catalyst starts as warm as at idle (engine already driven).",
     "lateCombustionStart_deg": 25.0,
     "lateCombustionSpan_deg": 20.0,
     "lateCombustionMax": 0.6,
     "afterburnEfficiency": 0.5,
     "catalystTimeConstant_s": 10.0,
-    "catalystInitial_C": 430.0
+    "catalystInitial_C": 550.0
+  },
+  "thermal": {
+    "_assumption": "research.md §2.10, §2.10b. Heat loss of the ports chosen for about 550 degC exhaust gas at idle; at full load it costs less than 20 K. Only the part of the engine that warms up with the coolant counts as heat capacity. Cold oil adds 80 % friction at 20 degC [prüfen].",
+    "exhaustHeatLoss_W_per_K": 1.99,
+    "catalystFlowScale_kg_s": 0.00133,
+    "heatCapacity_J_per_K": 39800.0,
+    "coldFrictionFactor": 0.8
+  },
+  "coldStart": {
+    "_assumption": "research.md §3.6: typical ECU strategy, raised idle and late ignition until the catalyst converts [prüfen].",
+    "idleRaise_rpm": 150,
+    "catalystHeatingRaise_rpm": 300,
+    "catalystHeatingRetard_deg": 15.0,
+    "catalystLightOff_C": 450.0,
+    "idleAirFactor": 6.0
   },
   "drivetrain": {
     "_assumption": "Compact car: lighter, shorter final drive (research.md §8).",
