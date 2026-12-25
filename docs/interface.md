@@ -55,7 +55,7 @@ Nicht definierte Werte (z. B. λ während der Schubabschaltung) werden als `null
 | `getSuperchargerSettings` | `{}` | `superchargerSettings`; `error` bei Motoren ohne Kompressor |
 | `setSuperchargerSettings` | `{ "beltRatio": 2.4 }` (Riemenübersetzung 1,0..3,5) | `ack` oder `error`; danach `superchargerSettings` an alle |
 | `getExhaustSettings` | `{}` | `exhaustSettings` |
-| `setExhaustSettings` | `{ "primaryLength_m": 0.95, "pulseModel": "gasDynamics" }` (0,25..1,25 m; `classic` oder `gasDynamics`) | `ack` oder `error`; danach `exhaustSettings` an alle |
+| `setExhaustSettings` | `{ "primaryLength_m": 0.95, "pulseModel": "gasDynamics", "catalyst": "sport", "frontSilencer": true, "rearMuffler": "straight" }` (0,25..1,25 m; `classic`/`gasDynamics`; `stock`/`sport`/`none`; `chamber`/`absorption`/`straight`) | `ack` oder `error`; danach `exhaustSettings` an alle |
 | `loadEngine` | `{ "id": "i6_30_turbo" }` (nur IDs aus `hello.engines`) | `ack`, danach ein neues `hello` an alle; oder `error` |
 
 - `x`/`y` sind Indizes (Spalte = Bin der x-Achse, Zeile = Bin der y-Achse; meist Drehzahl und MAP), `value` in der Einheit der Tabelle.
@@ -138,9 +138,10 @@ Turbo-Felder sind dort `null`. `hello.engine.charging` ist `none`, `turbo`, `roo
 ### `exhaustSettings` (Antwort auf `getExhaustSettings`, Broadcast nach `set…`)
 ```json
 { "v": 1, "type": "exhaustSettings", "payload": { "primaryLength_m": 0.55, "pulseModel": "classic",
+  "catalyst": "stock", "frontSilencer": false, "rearMuffler": "absorption",
   "stockPrimaryLength_m": 0.55, "affectsTorque": true } }
 ```
-`primaryLength_m` = mittlere Länge der Primärrohre. `affectsTorque: false` bei Turbomotoren: Dort ändert die Länge nur den Klang. `pulseModel` wählt die Pulsform des Sounds (ADR 0018).
+`primaryLength_m` = mittlere Länge der Primärrohre. `affectsTorque: false` bei Turbomotoren: Dort ändert die Länge nur den Klang. `pulseModel` wählt die Pulsform des Sounds (ADR 0018). `catalyst`, `frontSilencer` und `rearMuffler` bestimmen Gegendruck und Klang (seit Iteration 15, ADR 0021).
 
 ### `overrunSettings` (Antwort auf `getOverrunSettings`, Broadcast nach `setOverrunSettings`)
 ```json

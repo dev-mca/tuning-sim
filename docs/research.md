@@ -159,6 +159,13 @@ Ladungswechselverluste (Pumpmitteldruck), einfach: pmep ≈ p_exh − p_m (bei T
 
 Umrechnung Mitteldruck → Moment: **T = mep · V_d / (4π)**
 
+### 2.8a Gegendruck des Abgassystems (Iteration 15)
+Strömungswiderstände in Reihe addieren sich, jeder wächst mit ṁ² (turbulente Strömung):
+
+  p_exh = p_amb + k · r · ṁ_exh²,  r = r_Rohr + r_Kat + r_VSD + r_ESD
+
+r = 1 ist das Referenzsystem, auf das k im Motor-JSON eingestellt ist. Annahmen **[prüfen]**: Rohre 0,25; Kat 0,5 (Serie), 0,25 (Sport, 200 Zellen), 0 (keiner); Vorschalldämpfer 0,125; Endtopf 0,5 (Kammern), 0,25 (Absorption), 0 (Rohr). Beim Sauger bringt ein offenes System nur wenige kW, weil allein die Ladungswechselarbeit (§2.8) sinkt; der Restgaseinfluss auf die Füllung ist vernachlässigt. Beim Turbo sinkt der Druck hinter der Turbine, sie baut früher Druck auf.
+
 ### 2.9 Effektives Moment, Leistung, Plausibilität
   T_e = T_i − T_f − T_p − T_aux     (T_aux: Nebenaggregate, Kompressor §5.5)
   P_e = T_e · ω
@@ -402,6 +409,15 @@ Ein Schalldämpfer mit Kammern ist als Wellenleiter aufwendig. Pragmatisch: **Fa
   y[n] = Σ_k h[k] · x[n − k]
 
 Für lange IRs (> 256 Samples) **partitionierte FFT-Faltung** (Uniformly Partitioned Overlap-Save) verwenden, damit die Latenz klein bleibt. IRs als WAV in `shared/impulses/`, zuerst synthetisch (abklingendes, gefiltertes Rauschen), später gemessen oder selbst entworfen. Eine zweite, kurze IR für den Raum (Prüfstandshalle).
+
+### 6.4a Schalldämpfer als Wellenleiter (Iteration 15)
+Eine **Kammer** ist ein Rohrstück mit grösserem Querschnitt. An beiden Sprüngen wird nach §6.3 reflektiert. Verlustfrei gilt für das Flächenverhältnis m und die Kammerlänge L:
+
+  TL = 10 · log₁₀(1 + ¼ · (m − 1/m)² · sin²(2πfL/c))
+
+Am stärksten dämpft sie bei L = c/(4f), gar nicht bei L = c/(2f). Weil sie nur reflektiert, kann sie zusammen mit dem Rest des Auspuffs einzelne Drehzahlen sogar lauter machen: Das ist das **Dröhnen** schlecht abgestimmter Anlagen. Lochbleche und Wolle wandeln Schall in Wärme um; im Modell ein Durchlassfaktor von 0,8 pro Durchgang.
+
+**Umsetzung:** Das letzte Rohr ist in fünf Abschnitte geteilt (Rohr, Vorschalldämpfer, Rohr, Endtopf, Endrohr). Flächenverhältnis 1 = kein Dämpfer. m = 2,5 vorne, m = 5 beim Kammertopf. Der Absorptionstopf ist die Referenz (kurze Impulsantwort aus §6.4). Wolle und Kat-Waben schlucken vor allem Mitten und Höhen; fehlen sie, hebt das Modell den Bereich über 500 Hz an. Pegel und Helligkeit ohne Kat bzw. Endtopf sind nach Gehör gewählt: Real sind es über 10 dB, das würde nur den Begrenzer treiben.
 
 ### 6.5 Ansaug- und Mechanikgeräusch
 - **Ansaugen:** Unterdruckimpulse bei IVO, gefiltert (Luftfilterkasten als Helmholtz-Resonator, f_H = (c/2π) · √(A_Hals / (V · L_Hals))), leiser als der Auspuff, aber bei Vollgas und offener Drosselklappe deutlich (Ansaugröhren).
