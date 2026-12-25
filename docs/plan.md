@@ -241,7 +241,7 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 | 10b | Bremse, Leertaste scrollt nicht mehr (Wunsch des Nutzers) | P3 | – | ✅ |
 | 11 | Zylinderaufgelöstes 0D-Modell (Sound v2) | P1 | Thermodynamik | ✅ |
 | 12 | Tauri-Desktop-App | P3 | Tauri/Rust-Basis | ✅ |
-| 13 | 3D-Kennfeld, 3D-Auto, .msq-Import, Presets | P4 | three.js | 🟨 |
+| 13 | 3D-Kennfeld, 3D-Auto, .msq-Import, Presets | P4 | three.js | ✅ |
 
 ### Iteration 0 – Repo-Bootstrap
 **Ziel:** Repo mit Struktur und Dokumenten existiert lokal und auf GitHub, CLion kann das Root öffnen.
@@ -367,7 +367,8 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 
 ### Iteration 13 – Extras
 - 3D-Kennfeld (react-three-fiber), einfaches 3D-Auto, .msq-Import, weitere Presets.
-**Teilweise umgesetzt (2026-11-28, Welle 1):** 3D-Kennfeld nur zur Anzeige (ADR 0013, `ui/src/ui/map3d/`) und .msq-Import im Tune-Menü (ADR 0012, `ui/src/domain/msq/`). 54 neue UI-Tests (214). Offen: 3D-Auto, weitere Presets, Bearbeiten in 3D.
+**Teilweise umgesetzt (2026-11-28, Welle 1):** 3D-Kennfeld nur zur Anzeige (ADR 0013, `ui/src/ui/map3d/`) und .msq-Import im Tune-Menü (ADR 0012, `ui/src/domain/msq/`). 54 neue UI-Tests (214). Offen waren danach 3D-Auto und weitere Presets.
+**Fertig umgesetzt (2026-12-25):** ADR 0019. 3D-Auto auf den Rollen (`ui/src/ui/car3d/`): Räder, Einfedern, Bremslicht, Flammen bei Zündunterbrechung. Vier Motoren: `i4_20_na` (191 Nm / 116 kW), `v8_50_crossplane_na` (483 Nm / 291 kW), `v8_50_flatplane_na` (483 Nm / 354 kW, bis 8200/min), `boxer4_20_turbo` (307 Nm / 169 kW), alle mit Golden File, C++ bitgleich. Klangtest: Crossplane-Bänke ungleichmässig, Flatplane gleichmässig; der Boxer rumpelt nur wegen der ungleichen Krümmer. Drehzahlmesser und Dyno folgen dem Begrenzer. Bearbeiten in 3D bewusst nicht umgesetzt.
 
 ---
 
