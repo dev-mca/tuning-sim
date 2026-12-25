@@ -29,13 +29,14 @@ StereoSample pan(float value, float position) {
 
 } // namespace
 
-ExhaustNetwork::Pipe::Pipe(const PipeSpec& spec, float sampleRate, double maxScale)
+ExhaustNetwork::Pipe::Pipe(const PipeSpec& spec, float sampleRate, double maxScale, float passGain)
     : downstreamWave(maxScale * spec.length_m * sampleRate / spec.soundSpeed_m_s +
                      kMinDelaySamples),
       upstreamWave(maxScale * spec.length_m * sampleRate / spec.soundSpeed_m_s + kMinDelaySamples),
       nominalDelaySamples(spec.length_m * sampleRate / spec.soundSpeed_m_s),
       delaySamples(std::max(kMinDelaySamples, nominalDelaySamples)), area_m2(pipeArea(spec)),
-      downstreamLoss(kPipeLossCutoffHz, sampleRate), upstreamLoss(kPipeLossCutoffHz, sampleRate) {}
+      gain(passGain), plainGain(passGain), downstreamLoss(kPipeLossCutoffHz, sampleRate),
+      upstreamLoss(kPipeLossCutoffHz, sampleRate) {}
 
 ExhaustNetwork::ExhaustNetwork(const LayoutSpec& layout, float sampleRate)
     : cylinderCount_(layout.cylinders.size()) {
@@ -67,14 +68,58 @@ ExhaustNetwork::ExhaustNetwork(const LayoutSpec& layout, float sampleRate)
         }
         yPipe.ports.push_back({merged, End::Upstream});
         junctions_.push_back(yPipe);
-        outlets_.push_back(
-            {merged, 0.0F, OnePoleLowpass(radiationCutoffHz(layout.mergedPipe), sampleRate)});
+        outlets_.push_back({splitLastPipe(merged, layout.mergedPipe, sampleRate), 0.0F,
+                            OnePoleLowpass(radiationCutoffHz(layout.mergedPipe), sampleRate)});
     } else {
         for (std::size_t group = 0; group < layout.groups.size(); ++group) {
             const GroupSpec& spec = layout.groups[group];
-            outlets_.push_back({firstCollector + group, spec.pan,
+            outlets_.push_back({splitLastPipe(firstCollector + group, spec.collector, sampleRate),
+                                spec.pan,
                                 OnePoleLowpass(radiationCutoffHz(spec.collector), sampleRate)});
         }
+    }
+}
+
+std::size_t ExhaustNetwork::splitLastPipe(std::size_t pipe, const PipeSpec& spec,
+                                          float sampleRate) {
+    // Layout: front pipe | front silencer | middle pipe | rear muffler | tailpipe.
+    const double plain_m =
+        spec.length_m - kFrontSilencerLength_m - kRearMufflerLength_m - kTailpipeLength_m;
+    const std::array<double, 5> lengths_m = {plain_m / 2.0, kFrontSilencerLength_m, plain_m / 2.0,
+                                             kRearMufflerLength_m, kTailpipeLength_m};
+    std::array<std::size_t, 5> sections{};
+    for (std::size_t i = 0; i < lengths_m.size(); ++i) {
+        // The sections together lose as much as the whole pipe did.
+        const auto gain = static_cast<float>(
+            std::pow(static_cast<double>(kPipeGain), lengths_m[i] / spec.length_m));
+        const Pipe section({lengths_m[i], spec.diameter_m, spec.soundSpeed_m_s}, sampleRate, 1.0,
+                           gain);
+        if (i == 0) {
+            pipes_[pipe] = section;
+            sections[i] = pipe;
+            continue;
+        }
+        sections[i] = pipes_.size();
+        pipes_.push_back(section);
+        pipes_.back().lossy = false;
+        junctions_.push_back({{{sections[i - 1], End::Downstream}, {sections[i], End::Upstream}}});
+    }
+    silencers_.push_back({sections[1], sections[3], pipeArea(spec)});
+    return sections.back();
+}
+
+void ExhaustNetwork::setSilencer(std::size_t pipe, float areaRatio, float pipeArea_m2) noexcept {
+    const float ratio = std::max(areaRatio, 1.0F);
+    pipes_[pipe].area_m2 = ratio * pipeArea_m2;
+    // Fades in with the first doubling of the area: no click while a silencer is fitted.
+    const float fitted = std::min(ratio - 1.0F, 1.0F);
+    pipes_[pipe].gain = pipes_[pipe].plainGain * (1.0F - fitted * (1.0F - kSilencerPassGain));
+}
+
+void ExhaustNetwork::setSilencers(const SilencerAreas& areas) noexcept {
+    for (const Silencers& silencers : silencers_) {
+        setSilencer(silencers.front, areas.front, silencers.pipeArea_m2);
+        setSilencer(silencers.rear, areas.rear, silencers.pipeArea_m2);
     }
 }
 
@@ -113,10 +158,12 @@ float& ExhaustNetwork::leaving(const Port& port) noexcept {
 StereoSample ExhaustNetwork::process(std::span<const float> cylinderSources) noexcept {
     // 1. Waves arrive at both ends of every pipe (delayed, with losses).
     for (Pipe& pipe : pipes_) {
+        const float downstream = pipe.downstreamWave.read(pipe.delaySamples);
+        const float upstream = pipe.upstreamWave.read(pipe.delaySamples);
         pipe.arrivingAtDownstream =
-            kPipeGain * pipe.downstreamLoss.process(pipe.downstreamWave.read(pipe.delaySamples));
+            pipe.gain * (pipe.lossy ? pipe.downstreamLoss.process(downstream) : downstream);
         pipe.arrivingAtUpstream =
-            kPipeGain * pipe.upstreamLoss.process(pipe.upstreamWave.read(pipe.delaySamples));
+            pipe.gain * (pipe.lossy ? pipe.upstreamLoss.process(upstream) : upstream);
     }
 
     // 2. Valves: inject the cylinder pulse, partly reflect what comes back.

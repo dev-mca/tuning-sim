@@ -94,6 +94,18 @@ PulseModel parsePulseModel(const std::string& name) {
     throw std::invalid_argument("pulseModel must be classic or gasDynamics");
 }
 
+ExhaustSystem parseExhaustSystem(const json& payload) {
+    const auto catalyst = catalystFromName(payload.at("catalyst").get<std::string>());
+    if (!catalyst) {
+        throw std::invalid_argument("catalyst must be stock, sport or none");
+    }
+    const auto muffler = rearMufflerFromName(payload.at("rearMuffler").get<std::string>());
+    if (!muffler) {
+        throw std::invalid_argument("rearMuffler must be chamber, absorption or straight");
+    }
+    return {*catalyst, payload.at("frontSilencer").get<bool>(), *muffler};
+}
+
 double unchanged(double value) {
     return value;
 }
@@ -214,7 +226,8 @@ Command decodeCommand(const std::string& type, const json& payload,
     }
     if (type == "setExhaustSettings") {
         return SetExhaustSettings{{payload.at("primaryLength_m").get<double>(),
-                                   parsePulseModel(payload.at("pulseModel").get<std::string>())}};
+                                   parsePulseModel(payload.at("pulseModel").get<std::string>()),
+                                   parseExhaustSystem(payload)}};
     }
     if (type == "loadEngine") {
         return LoadEngine{payload.at("id").get<std::string>()};
@@ -442,6 +455,9 @@ std::string ProtocolCodec::encode(const OutgoingMessage& message) const {
                 return envelope("exhaustSettings", message.requestId,
                                 {{"primaryLength_m", data.settings.primaryLength_m},
                                  {"pulseModel", pulseModelName(data.settings.pulseModel)},
+                                 {"catalyst", catalystName(data.settings.system.catalyst)},
+                                 {"frontSilencer", data.settings.system.frontSilencer},
+                                 {"rearMuffler", rearMufflerName(data.settings.system.rearMuffler)},
                                  {"stockPrimaryLength_m", data.stockPrimaryLength_m},
                                  {"affectsTorque", data.affectsTorque}});
             },

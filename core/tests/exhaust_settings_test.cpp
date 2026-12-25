@@ -13,6 +13,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -29,16 +30,18 @@ constexpr double kSpeed_rpm = 4800.0; // 40 cycles per second: whole cycles in t
 
 /// Full-load exhaust sound at constant speed with the given hardware; mono, `seconds` long.
 std::vector<float> steadySound(const EngineDefinition& definition, const ExhaustSettings& exhaust,
-                               double load = 1.0, double seconds = 1.0) {
+                               double load = 1.0, double seconds = 1.0,
+                               double speed_rpm = kSpeed_rpm) {
     SoundRenderer renderer(exhaustLayout(definition), static_cast<float>(kSampleRate), 1);
     renderer.setOutput(1.0, false);
     acoustic::AcousticParams params;
-    params.speed_rad_s = units::rpmToRadS(kSpeed_rpm);
+    params.speed_rad_s = units::rpmToRadS(speed_rpm);
     params.chargeRatio = load;
     params.manifoldPressureRatio = load;
     params.primaryScale =
         exhaust.primaryLength_m / definition.exhaustGeometry.meanPrimaryLength_m();
     params.gasDynamicPulses = exhaust.pulseModel == PulseModel::GasDynamics;
+    applyExhaustSystem(exhaust.system, params);
     renderer.publish(params);
     std::vector<float> settle(static_cast<std::size_t>(kSampleRate)); // 0.5 s stereo
     renderer.render(settle);
@@ -183,4 +186,69 @@ TEST_CASE("a computed pulse follows its shape over the crank angle") {
 
     shapes.points = 4;
     CHECK_THROWS_AS(acoustic::PulseSource(cylinder, 48000.0F, 7, shapes), std::invalid_argument);
+}
+
+TEST_CASE("every silencer and catalyst adds back pressure, the default is the reference") {
+    CHECK(ExhaustSystem{}.restriction() == 1.0); // exactly: the golden files rely on it
+    CHECK(kOpenExhaust.restriction() == 0.25);
+    CHECK(ExhaustSystem{CatalystType::Sport}.restriction() < 1.0);
+    CHECK(ExhaustSystem{CatalystType::Stock, true, RearMufflerType::Chamber}.restriction() > 1.0);
+}
+
+TEST_CASE("exhaust part names survive the round trip, unknown names are refused") {
+    for (const CatalystType type : {CatalystType::Stock, CatalystType::Sport, CatalystType::None}) {
+        CHECK(catalystFromName(catalystName(type)) == type);
+    }
+    for (const RearMufflerType type :
+         {RearMufflerType::Chamber, RearMufflerType::Absorption, RearMufflerType::Straight}) {
+        CHECK(rearMufflerFromName(rearMufflerName(type)) == type);
+    }
+    CHECK_FALSE(catalystFromName("wood").has_value());
+    CHECK_FALSE(rearMufflerFromName("").has_value());
+}
+
+TEST_CASE("silencers make the exhaust quieter, an open system louder and brighter (§6.4a)") {
+    for (const char* id : {"i6_30_na", "i4_20_na", "v8_50_crossplane_na"}) {
+        CAPTURE(id);
+        const EngineDefinition engine = test::loadEngine(id).definition;
+        const double stock_m = engine.exhaustGeometry.meanPrimaryLength_m();
+        // Mean over the speed range: single resonances may get louder (that is the drone of a
+        // badly matched silencer), the exhaust as a whole must not.
+        const auto level_dB = [&](const ExhaustSystem& system) {
+            constexpr std::array kSpeeds_rpm = {1500.0, 2400.0, 3300.0, 4200.0, 5100.0, 6000.0};
+            double sum = 0.0;
+            for (const double speed_rpm : kSpeeds_rpm) {
+                sum +=
+                    2.0 * decibels(rms(steadySound(engine, {stock_m, PulseModel::Classic, system},
+                                                   1.0, 0.25, speed_rpm)));
+            }
+            return sum / static_cast<double>(kSpeeds_rpm.size());
+        };
+        const double reference = level_dB({});
+        const double front = level_dB({CatalystType::Stock, true, RearMufflerType::Absorption});
+        const double chamber = level_dB({CatalystType::Stock, false, RearMufflerType::Chamber});
+        const double open = level_dB(kOpenExhaust);
+        MESSAGE(id << " dB: front " << front - reference << " chamber " << chamber - reference
+                   << " open " << open - reference);
+        CHECK(chamber < reference - 4.0);
+        CHECK(front < reference - 1.0);
+        CHECK(open > reference + 1.0);
+    }
+}
+
+TEST_CASE("without catalyst and silencers the exhaust sounds brighter, not only louder (§6.4a)") {
+    for (const char* id : {"i6_30_na", "i4_20_na", "v8_50_flatplane_na"}) {
+        CAPTURE(id);
+        const EngineDefinition engine = test::loadEngine(id).definition;
+        const double stock_m = engine.exhaustGeometry.meanPrimaryLength_m();
+        const auto brightness = [&](const ExhaustSystem& system) {
+            const auto sound = steadySound(engine, {stock_m, PulseModel::Classic, system});
+            std::vector<float> difference;
+            for (std::size_t i = 1; i < sound.size(); ++i) {
+                difference.push_back(sound[i] - sound[i - 1]);
+            }
+            return rms(difference) / rms(sound);
+        };
+        CHECK(brightness(kOpenExhaust) > 1.05 * brightness({}));
+    }
 }

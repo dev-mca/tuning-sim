@@ -38,7 +38,8 @@ std::vector<float> makeMufflerResponse(float sampleRate, std::uint32_t seed) {
 }
 
 EngineSound::Channel::Channel(const std::vector<float>& mufflerResponse, float sampleRate)
-    : muffler(mufflerResponse), dcBlocker(kDcCutoffHz, sampleRate) {}
+    : muffler(mufflerResponse), belowPresence(EngineSound::kPresenceCutoffHz, sampleRate),
+      dcBlocker(kDcCutoffHz, sampleRate) {}
 
 EngineSound::EngineSound(const LayoutSpec& layout, float sampleRate, std::uint32_t seed)
     : sampleRate_(sampleRate), pulses_(layout.cylinders, sampleRate, seed, layout.pulseShapes),
@@ -48,6 +49,11 @@ EngineSound::EngineSound(const LayoutSpec& layout, float sampleRate, std::uint32
       load_(1.0e9, kLoadSmoothing_s, static_cast<double>(sampleRate)),
       brightness_(1.0e9, kBrightnessSmoothing_s, static_cast<double>(sampleRate)),
       primaryScale_(1.0e9, kPrimaryScaleSmoothing_s, static_cast<double>(sampleRate)),
+      frontSilencer_(1.0e9, kSystemSmoothing_s, static_cast<double>(sampleRate)),
+      rearMuffler_(1.0e9, kSystemSmoothing_s, static_cast<double>(sampleRate)),
+      exhaustLevel_(1.0e9, kSystemSmoothing_s, static_cast<double>(sampleRate)),
+      exhaustTone_(1.0e9, kSystemSmoothing_s, static_cast<double>(sampleRate)),
+      exhaustPresence_(1.0e9, kSystemSmoothing_s, static_cast<double>(sampleRate)),
       channels_{Channel(makeMufflerResponse(sampleRate, seed), sampleRate),
                 Channel(makeMufflerResponse(sampleRate, seed), sampleRate)} {
     reset(0.0, 0.0F);
@@ -61,9 +67,10 @@ void EngineSound::reset(double speed_rpm, float load) noexcept {
     speed_.jumpTo(speed_rpm);
     load_.jumpTo(static_cast<double>(load));
     brightness_.jumpTo(1.0);
-    jumpToPrimaryScale_ = true;
+    jumpToHardware_ = true;
     for (Channel& channel : channels_) {
         channel.muffler.reset();
+        channel.belowPresence.reset();
         channel.tone.reset();
         channel.dcBlocker.reset();
     }
@@ -75,11 +82,20 @@ void EngineSound::updateTone() noexcept {
     const auto brightness = static_cast<float>(brightness_.value());
     const float cutoff = std::max(
         (kToneCutoffAtZeroLoadHz + (kToneCutoffAtFullLoadHz - kToneCutoffAtZeroLoadHz) * load) *
-            brightness,
+            brightness * static_cast<float>(exhaustTone_.value()),
         kMinToneCutoffHz);
     for (Channel& channel : channels_) {
         channel.tone.setCutoff(cutoff, sampleRate_);
     }
+}
+
+void EngineSound::jumpToHardware(const SoundTarget& target) noexcept {
+    primaryScale_.jumpTo(target.primaryScale);
+    frontSilencer_.jumpTo(static_cast<double>(target.silencers.front));
+    rearMuffler_.jumpTo(static_cast<double>(target.silencers.rear));
+    exhaustLevel_.jumpTo(static_cast<double>(target.exhaustLevel));
+    exhaustTone_.jumpTo(static_cast<double>(target.exhaustTone));
+    exhaustPresence_.jumpTo(static_cast<double>(target.exhaustPresence));
 }
 
 void EngineSound::render(std::span<float> interleavedStereo, const SoundTarget& target) noexcept {
@@ -88,9 +104,9 @@ void EngineSound::render(std::span<float> interleavedStereo, const SoundTarget& 
     const double clampedBrightness = std::clamp(static_cast<double>(target.brightness), 0.0, 1.0);
     pulses_.setCycleVariation(std::max(target.cycleVariation, 0.0F));
     pulses_.setGasDynamicShapes(target.gasDynamicPulses, target.pulseLoad);
-    if (jumpToPrimaryScale_) {
-        primaryScale_.jumpTo(target.primaryScale);
-        jumpToPrimaryScale_ = false;
+    if (jumpToHardware_) {
+        jumpToHardware(target);
+        jumpToHardware_ = false;
     }
     for (std::size_t frame = 0; frame + 1 < interleavedStereo.size(); frame += 2) {
         const double speed = speed_.process(std::max(0.0, target.speed_rpm));
@@ -111,12 +127,23 @@ void EngineSound::render(std::span<float> interleavedStereo, const SoundTarget& 
         // The charger sits on the intake side: neither exhaust pipe nor muffler colour it.
         const float charger = charger_.process(target.charger);
         exhaust_.setPrimaryScale(primaryScale_.process(target.primaryScale));
+        exhaust_.setSilencers(
+            {static_cast<float>(
+                 frontSilencer_.process(static_cast<double>(target.silencers.front))),
+             static_cast<float>(rearMuffler_.process(static_cast<double>(target.silencers.rear)))});
+        const auto level =
+            static_cast<float>(exhaustLevel_.process(static_cast<double>(target.exhaustLevel)));
+        const auto presence = static_cast<float>(
+            exhaustPresence_.process(static_cast<double>(target.exhaustPresence)));
+        exhaustTone_.process(static_cast<double>(target.exhaustTone));
         const StereoSample radiated = exhaust_.process(sources_);
         const std::array<float, 2> raw = {radiated.left, radiated.right};
         for (std::size_t channel = 0; channel < 2; ++channel) {
             Channel& c = channels_[channel];
-            float sample = c.muffler.process(raw[channel]);
-            sample = c.tone.process(sample) + bang + charger;
+            const float damped = c.muffler.process(raw[channel]);
+            const float high = damped - c.belowPresence.process(damped);
+            float sample = level * (damped + presence * high);
+            sample = c.tone.process(sample) + level * bang + charger;
             sample = c.dcBlocker.process(sample);
             interleavedStereo[frame + channel] = softClip(kOutputGain * sample);
         }

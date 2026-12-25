@@ -26,8 +26,9 @@ std::vector<float> renderSweepSound(const EngineDefinition& definition,
     tune.ignition = tune.ignition.withOffset(options.ignitionOffset_deg);
     EngineSimulation simulation(definition, tune);
     const ExhaustSettings exhaust{options.primaryLength_m.value_or(simulation.primaryLength_m()),
-                                  options.pulseModel};
+                                  options.pulseModel, options.exhaustSystem};
     simulation.setPrimaryLength_m(exhaust.primaryLength_m);
+    simulation.setExhaustSystem(exhaust.system);
     SweepRun sweep(options.sweep, definition.inertia_kgm2, simulation.timeStep_s());
 
     const auto sampleRate = static_cast<double>(options.sampleRate);

@@ -49,6 +49,10 @@ SoundTarget soundTargetFor(const AcousticParams& params) noexcept {
     target.charger = chargerTargetFor(params);
     target.primaryScale = params.primaryScale;
     target.gasDynamicPulses = params.gasDynamicPulses;
+    target.silencers = params.silencers;
+    target.exhaustLevel = static_cast<float>(params.exhaustLevel);
+    target.exhaustTone = static_cast<float>(params.exhaustTone);
+    target.exhaustPresence = static_cast<float>(params.exhaustPresence);
     // Without combustion there is no blow-down, only the piston pushes gas out: that is what
     // the shapes look like at the lowest load.
     target.pulseLoad = params.fuelCut ? 0.0F : static_cast<float>(params.manifoldPressureRatio);

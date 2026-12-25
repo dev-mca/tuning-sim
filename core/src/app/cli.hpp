@@ -55,6 +55,7 @@ struct CliOptions {
     double ignitionOffset_deg = 0.0;
     std::optional<double> primaryLength_m;       // --primary-length for --sweep and --sound-sweep
     PulseModel pulseModel = PulseModel::Classic; // --pulses for --sound-sweep
+    ExhaustSystem exhaustSystem{};               // --catalyst, --front-silencer, --rear-muffler
     std::string soundBlipsFile;                  // target of --sound-blips
     bool overrunFuelCut = true;
     double overrunRetard_deg = 0.0;

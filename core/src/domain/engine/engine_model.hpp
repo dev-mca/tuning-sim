@@ -86,6 +86,8 @@ public:
     /// Mean length of the fitted exhaust primaries (research.md §7.6a).
     [[nodiscard]] double primaryLength_m() const noexcept { return primaryLength_m_; }
     void setPrimaryLength_m(double length_m) noexcept { primaryLength_m_ = length_m; }
+    /// Back pressure of the exhaust system relative to the reference (research.md §2.8a).
+    void setExhaustRestriction(double restriction) noexcept { exhaustRestriction_ = restriction; }
 
     [[nodiscard]] EngineOutputs evaluate(const OperatingPoint& point) const noexcept;
 
@@ -99,6 +101,7 @@ private:
     double displacement_m3_;
     double stockPrimaryLength_m_;
     double primaryLength_m_;
+    double exhaustRestriction_ = 1.0;
 };
 
 } // namespace simcore

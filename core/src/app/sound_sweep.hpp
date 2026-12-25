@@ -22,6 +22,7 @@ struct SoundSweepOptions {
     /// Another exhaust manifold; none = stock.
     std::optional<double> primaryLength_m;
     PulseModel pulseModel = PulseModel::Classic;
+    ExhaustSystem exhaustSystem{};
     std::uint32_t sampleRate = 48000;
     std::uint32_t seed = 1;
 };

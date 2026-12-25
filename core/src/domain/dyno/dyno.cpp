@@ -101,12 +101,14 @@ SimulationState SweepRun::step(EngineSimulation& simulation) {
 
 std::vector<SweepSample> runSweep(const EngineDefinition& definition,
                                   const SweepParameters& parameters, std::optional<Tune> tune,
-                                  std::optional<double> primaryLength_m) {
+                                  std::optional<double> primaryLength_m,
+                                  const ExhaustSystem& exhaustSystem) {
     EngineSimulation simulation(definition, std::move(tune), nullptr,
                                 units::rpmToRadS(parameters.speedFrom_rpm));
     if (primaryLength_m) {
         simulation.setPrimaryLength_m(*primaryLength_m);
     }
+    simulation.setExhaustSystem(exhaustSystem);
     SweepRun run(parameters, definition.inertia_kgm2, simulation.timeStep_s());
     while (!run.finished()) {
         run.step(simulation);
