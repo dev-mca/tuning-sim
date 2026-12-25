@@ -242,6 +242,7 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 | 11 | Zylinderaufgelöstes 0D-Modell (Sound v2) | P1 | Thermodynamik | ✅ |
 | 12 | Tauri-Desktop-App | P3 | Tauri/Rust-Basis | ✅ |
 | 13 | 3D-Kennfeld, 3D-Auto, .msq-Import, Presets | P4 | three.js | ✅ |
+| 14 | Kaltstart, Motortemperatur | – | ECU-Funktion | ✅ |
 
 ### Iteration 0 – Repo-Bootstrap
 **Ziel:** Repo mit Struktur und Dokumenten existiert lokal und auf GitHub, CLion kann das Root öffnen.
@@ -370,6 +371,11 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 **Teilweise umgesetzt (2026-11-28, Welle 1):** 3D-Kennfeld nur zur Anzeige (ADR 0013, `ui/src/ui/map3d/`) und .msq-Import im Tune-Menü (ADR 0012, `ui/src/domain/msq/`). 54 neue UI-Tests (214). Offen waren danach 3D-Auto und weitere Presets.
 **Fertig umgesetzt (2026-12-25):** ADR 0019. 3D-Auto auf den Rollen (`ui/src/ui/car3d/`): Räder, Einfedern, Bremslicht, Flammen bei Zündunterbrechung. Vier Motoren: `i4_20_na` (191 Nm / 116 kW), `v8_50_crossplane_na` (483 Nm / 291 kW), `v8_50_flatplane_na` (483 Nm / 354 kW, bis 8200/min), `boxer4_20_turbo` (307 Nm / 169 kW), alle mit Golden File, C++ bitgleich. Klangtest: Crossplane-Bänke ungleichmässig, Flatplane gleichmässig; der Boxer rumpelt nur wegen der ungleichen Krümmer. Drehzahlmesser und Dyno folgen dem Begrenzer. Bearbeiten in 3D bewusst nicht umgesetzt.
 
+### Iteration 14 – Kaltstart (aus dem Backlog)
+- Motortemperatur, kalte Reibung, angehobener Leerlauf und Kat-Heizen; plausible Abgastemperatur im Leerlauf.
+**Abnahme:** Nach dem Kaltstart hält der Motor eine erhöhte Drehzahl, bis der Kat warm ist, danach sinkt sie; Leerlauf-EGT 400–700 °C; C++ bitgleich.
+**Umgesetzt (2026-12-25):** ADR 0020, research.md §2.10, §2.10b, §3.6. Referenzmotor: 1200/min für ~10 s, danach ~900/min, warm 765/min; EGT im Leerlauf 544 °C (vorher ~1000). Neues Golden File `i6_30_na_cold_start.csv`. Protokoll `startEngine`, UI-Panel «Cold start · warm-up», Hören mit `simcore --sound-cold-start out.wav`.
+
 ---
 
 ## 9. Risiken und Gegenmassnahmen
@@ -397,11 +403,7 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 - simcore liefert den Basis-Tune (aus `shared/tables`) mit, damit «Original» in der UI nicht vom Stand beim Verbinden abhängt (ADR 0006)
 - Audio-Ausgabegerät in der UI wählbar machen (simcore spielt auf dem System-Standardgerät, ADR 0007)
 - Ansaug- und Mechanikgeräusch (research.md §6.5) sowie gemessene/entworfene Schalldämpfer-IR (§6.4)
-- Abgastemperatur-Modell (research.md §2.10) im Leerlauf und bei sehr später Zündung zu hoch (~1000–1400 °C statt 400–900 °C): η_cool lastabhängig machen; ändert das Golden File (ADR 0008)
-- Kaltstart: Kat startet kalt, ECU hebt den Leerlauf an und zündet spät, bis der Kat warm ist (Nutzer-Idee, Physik in research.md §2.10a vorhanden)
 - Realistisches Abgassystem implementieren (von Krümmer bis Endtopf alle Komponenten)
-- Neue Werte wie Katalysatortemperatur (Motor dreht beim Kaltstart etwas höher beim idle, um den Kat schnell warm zu bekommen, darum hört sich das auto cooler an)
-- Schubabschaltung abstellen und dann sollte es beim warmen Kat knallen, burblen usw. 
 - Erledigt in Welle 1 (2026-11-28): Origin-Check im WebSocket-Server (ADR 0011), Achsen auf 6 Dezimalen gerundet
 - Achsen-Rundung nach Rolle statt nach Einheit (`table_units::axisFromSi`, Aufruf in `protocol.cpp`)
 - 3D-Ansicht: gleiche Tabellenauswahl wie der Editor (Auswahl aus `TablePanel` heben), Bearbeiten in 3D, Panel nur auf Knopfdruck
