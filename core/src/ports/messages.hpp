@@ -93,17 +93,23 @@ struct GetExhaustSettings {};
 struct SetExhaustSettings {
     ExhaustSettings settings;
 };
+/// The starter: cold = everything at ambient temperature (research.md §3.6), otherwise the engine
+/// is at running temperature at once. The gearbox goes to neutral.
+struct StartEngine {
+    bool cold;
+};
 /// Replaces the running engine; answered once the new one runs, followed by a new `hello`.
 struct LoadEngine {
     std::string engineId;
 };
 
-using Command = std::variant<SetPedal, StartSweep, StopSweep, GetTable, SetTableCells, SetAudio,
-                             GetOverrunSettings, SetOverrunSettings, GetLaunchSettings,
-                             SetLaunchSettings, SetLaunchSwitch, Shift, SetClutch, StartRollerRun,
-                             SetBrake, GetBoostSettings, SetBoostSettings, GetKnockSettings,
-                             SetKnockSettings, LoadEngine, GetSuperchargerSettings,
-                             SetSuperchargerSettings, GetExhaustSettings, SetExhaustSettings>;
+using Command =
+    std::variant<SetPedal, StartSweep, StopSweep, GetTable, SetTableCells, SetAudio,
+                 GetOverrunSettings, SetOverrunSettings, GetLaunchSettings, SetLaunchSettings,
+                 SetLaunchSwitch, Shift, SetClutch, StartRollerRun, SetBrake, GetBoostSettings,
+                 SetBoostSettings, GetKnockSettings, SetKnockSettings, LoadEngine,
+                 GetSuperchargerSettings, SetSuperchargerSettings, GetExhaustSettings,
+                 SetExhaustSettings, StartEngine>;
 
 struct IncomingCommand {
     std::string clientId;
@@ -219,6 +225,10 @@ struct StateSnapshot {
     bool clutchLocked = false;            // engine and car turn together
     bool shifting = false;                // torque interruption of a shift
     double brake = 0.0;                   // brake pedal 0..1
+    // Warm-up (iteration 14):
+    double coolantTemperature_K = 0.0;
+    double idleTarget_rad_s = 0.0;
+    bool catalystHeating = false; // raised idle and late ignition after a cold start
 };
 
 } // namespace simcore

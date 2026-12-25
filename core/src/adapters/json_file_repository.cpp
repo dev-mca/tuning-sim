@@ -114,6 +114,21 @@ AfterburnParameters parseAfterburn(const json& afterburn) {
             units::celsiusToKelvin(afterburn.at("catalystInitial_C").get<double>())};
 }
 
+ThermalParameters parseThermal(const json& thermal) {
+    return {thermal.at("exhaustHeatLoss_W_per_K").get<double>(),
+            thermal.at("catalystFlowScale_kg_s").get<double>(),
+            thermal.at("heatCapacity_J_per_K").get<double>(),
+            thermal.at("coldFrictionFactor").get<double>()};
+}
+
+ColdStartParameters parseColdStart(const json& coldStart) {
+    return {units::rpmToRadS(coldStart.at("idleRaise_rpm").get<double>()),
+            units::rpmToRadS(coldStart.at("catalystHeatingRaise_rpm").get<double>()),
+            coldStart.at("catalystHeatingRetard_deg").get<double>(),
+            units::celsiusToKelvin(coldStart.at("catalystLightOff_C").get<double>()),
+            coldStart.at("idleAirFactor").get<double>()};
+}
+
 DrivetrainParameters parseDrivetrain(const json& drivetrain) {
     DrivetrainParameters parameters{
         drivetrain.at("gearRatios").get<std::vector<double>>(),
@@ -350,6 +365,8 @@ LoadedEngine JsonFileRepository::load(const std::string& engineId) const {
              rpm(data.at("overrunFuelCut"), "exit_rpm"),
              data.at("overrunFuelCut").at("closedThrottle").get<double>()},
             parseAfterburn(data.at("afterburn")),
+            parseThermal(data.at("thermal")),
+            parseColdStart(data.at("coldStart")),
             parseDrivetrain(data.at("drivetrain")),
             parseKnock(data.at("knock")),
             parsePulseShapes(

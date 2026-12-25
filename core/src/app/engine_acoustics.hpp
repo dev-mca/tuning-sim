@@ -30,7 +30,7 @@ inline constexpr float kOutletPanSpread = 0.6F;
 /// research.md §2.10a: below light-off the mixture hardly ignites in the exhaust, above
 /// "fully hot" every late-burning charge can bang.
 inline constexpr double kPopLightOff_K = 753.15; // 480 degC
-inline constexpr double kPopFullyHot_K = 903.15; // 630 degC
+inline constexpr double kPopFullyHot_K = 853.15; // 580 degC
 /// Share of eligible exhaust events that really bang: keeps it a burble with bangs, not a
 /// continuous rattle (roughly 10 per second at 6000 1/min with a strong pops tune).
 inline constexpr double kAfterburnEventShare = 0.07;

@@ -45,6 +45,7 @@ Nicht definierte Werte (z. B. λ während der Schubabschaltung) werden als `null
 | `shift` | `{ "gear": 2 }` (0 = Leerlauf, 1..6; sequenziell mit automatischer Kupplung) | `ack` oder `error` (ungültiger Gang, Schaltung läuft, Dyno-Lauf) |
 | `setClutch` | `{ "pressed": true }` (Kupplungspedal; getreten = Kupplung offen) | `ack` |
 | `setBrake` | `{ "value": 0.0..1.0 }` (Bremspedal, wird geklemmt; Live-Eingang wie das Gaspedal) | `ack` |
+| `startEngine` | `{ "cold": true }` (Neustart im Leerlauf bei 25 °C, `false` = betriebswarm) | `ack`, `error` während eines Dyno-Laufs |
 | `startRollerRun` | `{ "gear": 4, "rpmFrom": 1500, "rpmTo": 6800 }` (`rpmFrom`/`rpmTo` optional) | `ack` oder `error`; danach `dynoProgress` und am Ende `dynoResult` mit `kind: "roller"` an alle |
 
 | `getBoostSettings` | `{}` | `boostSettings` |
@@ -95,6 +96,9 @@ Nicht definierte Werte (z. B. λ während der Schubabschaltung) werden als `null
 `dynoMode`: `free` (kein Prüfstandslauf: Motor frei oder Fahren auf der Rolle), `sweep` (Motorprüfstand)
 oder `roller` (Rollenlauf). `torque_Nm` ist das effektive Moment
 des Motors, `cutActive` meldet eine aktive Kraftstoffabschaltung (Drehzahlbegrenzer oder Schubabschaltung).
+Seit Iteration 14 zusätzlich `coolant_C` (Motortemperatur, 90 = warm), `idleTarget_rpm` (Soll-Leerlauf) und
+`catalystHeating` (angehobener Leerlauf und späte Zündung nach dem Kaltstart).
+
 Seit Iteration 7b zusätzlich `catalyst_C` (Kat-Temperatur) und `overrunFueling` (die ECU spritzt im
 Schub ein, weil die Schubabschaltung aus ist: Pops möglich).
 Seit Iteration 7c zusätzlich `launchSwitch` (Launch-Taste gedrückt; während eines Sweeps wirkungslos),

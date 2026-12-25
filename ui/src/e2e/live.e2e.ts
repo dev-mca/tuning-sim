@@ -218,4 +218,19 @@ describe('UI store against a live simcore', () => {
     },
     2 * TIMEOUT_MS,
   );
+
+  it(
+    'raises the idle after a cold start and drops it once warm',
+    async () => {
+      store.startEngine(true);
+      await waitFor('catalyst heating', () => store.latestState()?.catalystHeating);
+      const cold = store.latestState();
+      expect(cold?.idleTarget_rpm).toBeGreaterThan(1100);
+      expect(cold?.coolant_C).toBeLessThan(40);
+      store.startEngine(false);
+      await waitFor('warm engine', () => store.latestState()?.catalystHeating === false);
+      expect(store.latestState()?.coolant_C).toBeCloseTo(90, 0);
+    },
+    TIMEOUT_MS,
+  );
 });

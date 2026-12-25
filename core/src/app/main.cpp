@@ -107,6 +107,17 @@ int runSoundLaunch(const CliOptions& options, const LoadedEngine& engine) {
     return 0;
 }
 
+int runSoundColdStart(const CliOptions& options, const LoadedEngine& engine) {
+    const std::vector<float> samples = renderColdStartSound(engine.definition, kSampleRate);
+    if (!writeWav16(options.soundColdStartFile, samples, kStereo, kSampleRate)) {
+        std::cerr << "error: cannot write " << options.soundColdStartFile << '\n';
+        return 1;
+    }
+    std::cout << "wrote " << options.soundColdStartFile << " ("
+              << static_cast<double>(samples.size() / kStereo) / kSampleRate << " s)\n";
+    return 0;
+}
+
 int runSoundDrive(const CliOptions& options, const LoadedEngine& engine) {
     const LaunchSettings launch{true, units::rpmToRadS(options.launch_rpm),
                                 options.launchRetard_deg, options.flatShift};
@@ -202,6 +213,8 @@ int main(int argc, char** argv) {
             return runSoundBlips(options, engine);
         case CliMode::SoundLaunch:
             return runSoundLaunch(options, engine);
+        case CliMode::SoundColdStart:
+            return runSoundColdStart(options, engine);
         case CliMode::SoundDrive:
             return runSoundDrive(options, engine);
         case CliMode::SoundBoost:

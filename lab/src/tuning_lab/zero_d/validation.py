@@ -13,6 +13,7 @@ from tuning_lab.ecu import Ecu, Tune
 from tuning_lab.engine_definition import EngineDefinition
 from tuning_lab.intake import orifice_mass_flow_kg_s, throttle_area_m2
 from tuning_lab.mvm import EngineModel, EngineOutputs, OperatingPoint
+from tuning_lab.warm_up import WarmUpControl
 from tuning_lab.zero_d.cylinder import SolverSettings, ZeroDOperatingPoint
 from tuning_lab.zero_d.engine import ZeroDEngineResult, run_operating_point
 from tuning_lab.zero_d.parameters import ZeroDEngine
@@ -94,6 +95,7 @@ def compare_point(
         definition.rev_limit_rad_s,
         definition.rev_limit_hysteresis_rad_s,
         definition.overrun_cut,
+        WarmUpControl(definition.cold_start, definition.idle_speed_rad_s),
     )
     command = ecu.update(speed, manifold_pressure_pa, AMBIENT_TEMPERATURE_K, WIDE_OPEN_THROTTLE)
     mvm = EngineModel(definition).evaluate(

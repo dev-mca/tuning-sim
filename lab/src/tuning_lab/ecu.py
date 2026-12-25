@@ -17,10 +17,15 @@ from dataclasses import dataclass
 
 from tuning_lab import units
 from tuning_lab.charging_parameters import BlowOffType
-from tuning_lab.constants import AFR_STOICH_GASOLINE, AMBIENT_PRESSURE_PA
+from tuning_lab.constants import (
+    AFR_STOICH_GASOLINE,
+    AMBIENT_PRESSURE_PA,
+    WARM_ENGINE_TEMPERATURE_K,
+)
 from tuning_lab.engine_definition import EngineTables, OverrunCutParameters
 from tuning_lab.mvm import DEFAULT_OCTANE_RON, air_density_kg_m3
 from tuning_lab.table import Table2D
+from tuning_lab.warm_up import WarmUpControl
 
 
 @dataclass(frozen=True)
@@ -136,6 +141,10 @@ class EcuCommand:
     wastegate_duty: float = 0.0
     knock_retard_deg: float = 0.0
     """Ignition currently taken back by the knock control."""
+    idle_air: float = 0.0
+    """Opening of the idle air valve 0..1; only after a cold start (research.md §3.6)."""
+    idle_target_rad_s: float = 0.0
+    catalyst_heating: bool = False
 
 
 class Ecu:
@@ -146,9 +155,13 @@ class Ecu:
         rev_limit_rad_s: float,
         rev_limit_hysteresis_rad_s: float,
         overrun_cut: OverrunCutParameters,
+        warm_up: WarmUpControl,
         time_step_s: float = 1.0e-3,
     ) -> None:
         self._tune = tune
+        self._warm_up = warm_up
+        self._engine_temperature_k = WARM_ENGINE_TEMPERATURE_K
+        self._catalyst_temperature_k = WARM_ENGINE_TEMPERATURE_K
         self._displacement_m3 = displacement_m3
         self._rev_limit_rad_s = rev_limit_rad_s
         self._rev_resume_rad_s = rev_limit_rad_s - rev_limit_hysteresis_rad_s
@@ -186,6 +199,14 @@ class Ecu:
                 0.0, self._knock_retard_deg - KNOCK_RECOVERY_DEG_PER_S * self._time_step_s
             )
 
+    def observe_temperatures(self, engine_k: float, catalyst_k: float) -> None:
+        """Coolant sensor and the catalyst temperature (modelled in a real ECU)."""
+        self._engine_temperature_k = engine_k
+        self._catalyst_temperature_k = catalyst_k
+
+    def restart(self, cold: bool) -> None:
+        self._warm_up.restart(cold)
+
     def set_shift_cut_request(self, requested: bool) -> None:
         """The gearbox interrupts the torque for a shift (iteration 10)."""
         self._shift_cut_request = requested
@@ -204,6 +225,15 @@ class Ecu:
     ) -> EcuCommand:
         self._update_rev_limiter(speed_rad_s)
         self._update_overrun(speed_rad_s, throttle)
+        throttle_closed = throttle <= self._overrun.closed_throttle
+        warm_up = self._warm_up
+        warm_up.update(
+            speed_rad_s,
+            throttle_closed,
+            self._engine_temperature_k,
+            self._catalyst_temperature_k,
+            self._time_step_s,
+        )
         launch_active = self._update_launch(speed_rad_s, throttle)
         # Flat shift: keep the throttle open during an upshift, the spark cut keeps the engine
         # from flaring up while the clutch is open (research.md §3.4).
@@ -231,7 +261,11 @@ class Ecu:
                 boost_target_pa=boost_target,
                 wastegate_duty=duty,
                 knock_retard_deg=self._knock_retard_deg,
+                idle_air=warm_up.idle_air,
+                idle_target_rad_s=warm_up.idle_target_rad_s,
+                catalyst_heating=warm_up.catalyst_heating,
             )
+        ignition_deg = ignition_deg - warm_up.ignition_retard_deg(throttle_closed)
         if self._in_overrun:
             ignition_deg = ignition_deg - overrun.retard_deg
         if launch_active:
@@ -259,6 +293,9 @@ class Ecu:
             boost_target_pa=boost_target,
             wastegate_duty=duty,
             knock_retard_deg=self._knock_retard_deg,
+            idle_air=warm_up.idle_air,
+            idle_target_rad_s=warm_up.idle_target_rad_s,
+            catalyst_heating=warm_up.catalyst_heating,
         )
 
     def _update_boost(
@@ -315,5 +352,7 @@ class Ecu:
         closed = throttle <= self._overrun.closed_throttle
         if not closed or speed_rad_s < self._overrun.exit_rad_s:
             self._in_overrun = False
-        elif speed_rad_s > self._overrun.enter_rad_s:
+        elif speed_rad_s > self._overrun.enter_rad_s and not self._warm_up.catalyst_heating:
+            # Cold air would cool the catalyst down again, and the raised idle is close to the
+            # threshold: no overrun mode while the catalyst is heated (§3.6).
             self._in_overrun = True

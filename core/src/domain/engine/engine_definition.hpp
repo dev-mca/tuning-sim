@@ -79,6 +79,23 @@ struct AfterburnParameters {
     double catalystInitial_K = 0.0;
 };
 
+/// Heat losses and engine warm-up (research.md §2.10, §2.10b).
+struct ThermalParameters {
+    double exhaustHeatLoss_W_per_K = 0.0; // UA of the exhaust ports and the manifold
+    double catalystFlowScale_kg_s = 0.0;  // here the catalyst follows with half its best speed
+    double heatCapacity_J_per_K = 1.0;    // parts, oil and coolant that take part in the warm-up
+    double coldFrictionFactor = 0.0;      // extra friction at ambient temperature, fraction
+};
+
+/// What the ECU does after a cold start (research.md §3.6).
+struct ColdStartParameters {
+    double idleRaise_rad_s = 0.0;    // at ambient temperature; fades out as the engine warms up
+    double heatingRaise_rad_s = 0.0; // on top while the catalyst is heated
+    double heatingRetard_deg = 0.0;
+    double catalystLightOff_K = 0.0; // the ECU stops heating here
+    double idleAirFactor = 0.0;      // area of the open idle air valve / throttle leak area
+};
+
 /// Exhaust pipes as far as the sound model needs them (research.md §6.3, plan.md §5.2).
 /// Cylinder numbers in collectorGroups are 1-based, like the firing order.
 struct ExhaustGeometry {
@@ -160,6 +177,8 @@ struct EngineDefinition {
     ExhaustGeometry exhaustGeometry;
     OverrunCutParameters overrunCut;
     AfterburnParameters afterburn;
+    ThermalParameters thermal;
+    ColdStartParameters coldStart;
     DrivetrainParameters drivetrain;
     KnockParameters knock;
     ExhaustPulseShapes exhaustPulses;

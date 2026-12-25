@@ -429,3 +429,42 @@ TEST_CASE("the exhaust manifold is validated, applied and broadcast") {
     CHECK(bus.count<ExhaustSettingsData>() == 2); // reply and broadcast
     CHECK(service.car().engine().primaryLength_m() == 0.95);
 }
+
+TEST_CASE("a cold start restarts the engine in neutral with a raised idle") {
+    FakeBus bus;
+    SimulationService service(test::referenceEngine(), bus, bus);
+    bus.push(Shift{1});
+    for (int step = 0; step < 1000; ++step) {
+        service.step();
+    }
+    REQUIRE(bus.lastState.gear == 1);
+    CHECK(units::kelvinToCelsius(bus.lastState.coolantTemperature_K) == doctest::Approx(90.0));
+    CHECK_FALSE(bus.lastState.catalystHeating);
+
+    bus.push(StartEngine{true});
+    for (int step = 0; step < 5000; ++step) {
+        service.step();
+    }
+    CHECK(bus.lastState.gear == 0);
+    CHECK(bus.lastState.catalystHeating);
+    CHECK(units::radSToRpm(bus.lastState.idleTarget_rad_s) ==
+          doctest::Approx(1200.0).epsilon(0.01));
+    CHECK(units::radSToRpm(bus.lastState.speed_rad_s) == doctest::Approx(1200.0).epsilon(0.05));
+    CHECK(units::kelvinToCelsius(bus.lastState.coolantTemperature_K) < 40.0);
+
+    bus.push(StartEngine{false});
+    for (int step = 0; step < 5000; ++step) {
+        service.step();
+    }
+    CHECK_FALSE(bus.lastState.catalystHeating);
+    CHECK(units::radSToRpm(bus.lastState.speed_rad_s) == doctest::Approx(765.0).epsilon(0.05));
+}
+
+TEST_CASE("the engine cannot be restarted during a dyno run") {
+    FakeBus bus;
+    SimulationService service(test::referenceEngine(), bus, bus);
+    bus.push(StartSweep{});
+    bus.push(StartEngine{true});
+    service.step();
+    CHECK(bus.count<ErrorReply>() == 1);
+}

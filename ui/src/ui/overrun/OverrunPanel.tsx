@@ -9,7 +9,7 @@ import { useAnimationFrame } from '../useAnimationFrame.ts';
 
 /** Same thresholds as simcore's kPopLightOff_K / kPopFullyHot_K (core/src/app/engine_acoustics.hpp). */
 const POP_LIGHT_OFF_C = 480;
-const POP_FULLY_HOT_C = 630;
+const POP_FULLY_HOT_C = 580;
 const MAX_RETARD_DEG = 45;
 const MAX_ENRICHMENT_PCT = 30;
 

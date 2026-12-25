@@ -40,6 +40,9 @@
     "wheelTorque_Nm": 0.0,
     "clutchLocked": false,
     "shifting": false,
-    "brake": 0.0
+    "brake": 0.0,
+    "coolant_C": 90.0,
+    "idleTarget_rpm": 750.0,
+    "catalystHeating": false
   }
 }

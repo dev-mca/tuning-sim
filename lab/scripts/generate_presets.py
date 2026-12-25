@@ -9,6 +9,7 @@ Run from lab/:  .venv/bin/python scripts/generate_presets.py
 
 import copy
 import json
+import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -643,6 +644,18 @@ PRESETS = [I6_TURBO, I4_TURBO, I6_ROOTS, I6_CENTRIFUGAL, V8_SUPERCHARGED, I4_NA,
            V8_CROSSPLANE_NA, V8_FLATPLANE_NA, BOXER4_TURBO]  # fmt: skip
 
 
+def swept_volume_m3(definition: dict[str, Any]) -> float:
+    bore, stroke = float(definition["bore_m"]), float(definition["stroke_m"])
+    return float(definition["cylinders"]) * math.pi / 4.0 * bore**2 * stroke
+
+
+def scale_thermal(definition: dict[str, Any], base: dict[str, Any]) -> None:
+    """Heat losses, heat capacity and exhaust flow grow with the size of the engine."""
+    size = swept_volume_m3(definition) / swept_volume_m3(base)
+    for key in ("exhaustHeatLoss_W_per_K", "catalystFlowScale_kg_s", "heatCapacity_J_per_K"):
+        definition["thermal"][key] = float(f"{base['thermal'][key] * size:.3g}")
+
+
 NEUTRAL_HEADER_GAIN = table(
     "headerGain", "Placeholder, run generate_header_tables.py", "%", ("rpm", "1/min", [800, 7500]),
     ("primaryLength", "m", [0.25, 1.25]), (0, 150), lambda _rpm, _length: 100.0,
@@ -664,6 +677,7 @@ def write_preset(preset: Preset, base: dict[str, Any]) -> None:
     definition["id"] = preset.id
     definition["tables"] = {key: f"tables/{preset.id}/{key}.json" for key in table_ids}
     definition["exhaust"]["pulses"] = f"tables/{preset.id}/exhaustPulses.json"
+    scale_thermal(definition, base)
     definition["_generated"] = "lab/scripts/generate_presets.py (edit there)"
     path = engine_path(preset.id)
     path.write_text(json.dumps(definition, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

@@ -234,6 +234,9 @@ Command decodeCommand(const std::string& type, const json& payload,
     if (type == "shift") {
         return Shift{payload.at("gear").get<int>()};
     }
+    if (type == "startEngine") {
+        return StartEngine{payload.at("cold").get<bool>()};
+    }
     if (type == "setBrake") {
         return SetBrake{std::clamp(payload.at("value").get<double>(), 0.0, 1.0)};
     }
@@ -380,7 +383,10 @@ std::string ProtocolCodec::encodeState(const StateSnapshot& state) const {
          {"wheelTorque_Nm", optionalNumber(state.wheelTorque_Nm, unchanged)},
          {"clutchLocked", state.clutchLocked},
          {"shifting", state.shifting},
-         {"brake", state.brake}});
+         {"brake", state.brake},
+         {"coolant_C", units::kelvinToCelsius(state.coolantTemperature_K)},
+         {"idleTarget_rpm", units::radSToRpm(state.idleTarget_rad_s)},
+         {"catalystHeating", state.catalystHeating}});
 }
 
 std::string ProtocolCodec::encodeError(const std::string& requestId,

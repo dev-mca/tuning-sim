@@ -98,6 +98,35 @@ class AfterburnParameters:
 
 
 @dataclass(frozen=True)
+class ThermalParameters:
+    """Heat losses and engine warm-up (research.md §2.10, §2.10b)."""
+
+    exhaust_heat_loss_w_per_k: float
+    """UA of the exhaust ports and the manifold: what the gas loses on its way out."""
+    catalyst_flow_scale_kg_s: float
+    """At this exhaust flow the catalyst follows with half its best speed."""
+    heat_capacity_j_per_k: float
+    """Block, head, oil and coolant that take part in the warm-up."""
+    cold_friction_factor: float
+    """Extra friction at ambient temperature as a fraction (thick oil)."""
+
+
+@dataclass(frozen=True)
+class ColdStartParameters:
+    """What the ECU does after a cold start (research.md §3.6)."""
+
+    idle_raise_rad_s: float
+    """Higher idle of an engine at ambient temperature; fades out as it warms up."""
+    heating_raise_rad_s: float
+    """Additional idle speed while the catalyst is heated."""
+    heating_retard_deg: float
+    catalyst_light_off_k: float
+    """The ECU stops heating the catalyst here."""
+    idle_air_factor: float
+    """Area of the fully open idle air valve relative to the throttle leak area."""
+
+
+@dataclass(frozen=True)
 class DrivetrainParameters:
     """Gearbox, clutch and the car on the roller dyno (research.md §8)."""
 
@@ -163,6 +192,8 @@ class EngineDefinition:
     tables: EngineTables
     overrun_cut: OverrunCutParameters
     afterburn: AfterburnParameters
+    thermal: ThermalParameters
+    cold_start: ColdStartParameters
     drivetrain: DrivetrainParameters
     knock: KnockParameters
     charging: ChargingParameters | None = None
@@ -256,6 +287,23 @@ def _engine_from_dict(data: dict[str, Any], shared_dir: Path) -> EngineDefinitio
             catalyst_initial_k=units.celsius_to_kelvin(
                 float(data["afterburn"]["catalystInitial_C"])
             ),
+        ),
+        thermal=ThermalParameters(
+            exhaust_heat_loss_w_per_k=float(data["thermal"]["exhaustHeatLoss_W_per_K"]),
+            catalyst_flow_scale_kg_s=float(data["thermal"]["catalystFlowScale_kg_s"]),
+            heat_capacity_j_per_k=float(data["thermal"]["heatCapacity_J_per_K"]),
+            cold_friction_factor=float(data["thermal"]["coldFrictionFactor"]),
+        ),
+        cold_start=ColdStartParameters(
+            idle_raise_rad_s=units.rpm_to_rad_s(float(data["coldStart"]["idleRaise_rpm"])),
+            heating_raise_rad_s=units.rpm_to_rad_s(
+                float(data["coldStart"]["catalystHeatingRaise_rpm"])
+            ),
+            heating_retard_deg=float(data["coldStart"]["catalystHeatingRetard_deg"]),
+            catalyst_light_off_k=units.celsius_to_kelvin(
+                float(data["coldStart"]["catalystLightOff_C"])
+            ),
+            idle_air_factor=float(data["coldStart"]["idleAirFactor"]),
         ),
         drivetrain=_drivetrain_from_dict(data["drivetrain"]),
         knock=_knock_from_dict(data["knock"]),

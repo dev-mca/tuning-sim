@@ -60,8 +60,11 @@ namespace {
 template <typename Inputs>
 std::vector<float> renderFreeRunning(const EngineDefinition& definition, const Tune& tune,
                                      double duration_s, Inputs inputs, std::uint32_t sampleRate,
-                                     std::uint32_t seed) {
+                                     std::uint32_t seed, bool coldStart = false) {
     EngineSimulation simulation(definition, tune);
+    if (coldStart) {
+        simulation.restart(true);
+    }
     SoundRenderer renderer(exhaustLayout(definition), static_cast<float>(sampleRate), seed);
     renderer.setOutput(kFullVolume, false);
 
@@ -90,6 +93,20 @@ std::vector<float> renderBlipSound(const EngineDefinition& definition,
     return renderFreeRunning(
         definition, tune, kBlipScenarioDuration_s,
         [](double time_s, Ecu& /*ecu*/) { return blipScenarioThrottle(time_s); }, sampleRate, seed);
+}
+
+double coldStartScenarioThrottle(double time_s) noexcept {
+    constexpr double kBlip = 0.4;
+    const bool blip = (time_s >= 19.0 && time_s < 19.3) || (time_s >= 21.0 && time_s < 21.3);
+    return blip ? kBlip : 0.0;
+}
+
+std::vector<float> renderColdStartSound(const EngineDefinition& definition,
+                                        std::uint32_t sampleRate, std::uint32_t seed) {
+    return renderFreeRunning(
+        definition, Tune::fromTables(definition.tables), kColdStartScenarioDuration_s,
+        [](double time_s, Ecu& /*ecu*/) { return coldStartScenarioThrottle(time_s); }, sampleRate,
+        seed, true);
 }
 
 std::vector<float> renderDriveSound(const EngineDefinition& definition,

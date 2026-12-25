@@ -70,5 +70,8 @@ def test_catalyst_follows_a_first_order_lag(i6: EngineDefinition) -> None:
     first, second = states
     tau = i6.afterburn.catalyst_time_constant_s
     target = second.engine.exhaust_temperature_k + second.engine.afterburn_temperature_rise_k
-    expected = first.catalyst_temperature_k + 1.0e-3 * (target - first.catalyst_temperature_k) / tau
+    flow = second.engine.air_mass_flow_kg_s + second.engine.fuel_mass_flow_kg_s
+    share = flow / (flow + i6.thermal.catalyst_flow_scale_kg_s)  # slower with little gas
+    difference = target - first.catalyst_temperature_k
+    expected = first.catalyst_temperature_k + 1.0e-3 * difference / tau * share
     assert second.catalyst_temperature_k == pytest.approx(expected, rel=1e-12)

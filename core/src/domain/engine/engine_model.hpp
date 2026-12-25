@@ -4,6 +4,7 @@
 // Port of lab/src/tuning_lab/mvm.py; everything per engine cycle (720 deg), so torque stays
 // defined at standstill. Mass flows = per cycle * cycles per second (omega / 4 pi).
 
+#include "domain/common/constants.hpp"
 #include "domain/engine/engine_definition.hpp"
 
 namespace simcore {
@@ -23,6 +24,8 @@ struct OperatingPoint {
     double chargerTorque_Nm = 0.0;
     double octane_RON = kDefaultOctane_RON;
     double knockIndex = 0.0; // knock of the running combustion (KnockDetector), 0 = none
+    /// Coolant; cold oil costs friction (research.md §2.10b).
+    double engineTemperature_K = constants::kWarmEngineTemperature_K;
 };
 
 struct EngineOutputs {
@@ -60,6 +63,11 @@ struct EngineOutputs {
 /// Parabola with maximum 1 at lambdaOptimum, 0 for infinite lambda (research.md §2.6).
 [[nodiscard]] double lambdaEfficiency(double lambda,
                                       const CombustionParameters& combustion) noexcept;
+
+/// Gas behind the exhaust ports, a pipe with cooled walls (research.md §2.10):
+/// T = T_wall + (T_gas - T_wall) exp(-UA / (mdot c_p)). At idle the gas has much time to cool.
+[[nodiscard]] double exhaustPortTemperature_K(double gas_K, double wall_K, double flow_kg_s,
+                                              double heatLoss_W_per_K) noexcept;
 
 /// The "real" engine. Its true VE may differ from the VE table the ECU believes in
 /// (research.md §2.4) – that difference is what VE tuning is about.

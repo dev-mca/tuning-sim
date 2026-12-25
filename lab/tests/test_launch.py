@@ -114,6 +114,7 @@ def test_spark_cut_burns_nothing_in_the_cylinder(i6: EngineDefinition) -> None:
     assert firing.indicated_torque_nm > 100.0
     assert cut.indicated_torque_nm == 0.0
     assert cut.brake_torque_nm < 0.0  # only friction, pumping and accessories remain
-    assert cut.exhaust_temperature_k == pytest.approx(298.15)  # no heat from combustion
+    # No heat from combustion: the fresh mixture only warms up a little on the port walls.
+    assert 298.15 < cut.exhaust_temperature_k < 305.0
     assert cut.afterburn_temperature_rise_k > firing.afterburn_temperature_rise_k
     assert cut.fuel_mass_flow_kg_s == firing.fuel_mass_flow_kg_s  # fuel is still injected

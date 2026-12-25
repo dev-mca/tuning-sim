@@ -176,6 +176,19 @@ Energiebilanz: Kraftstoffenergie = Arbeit + Kühlung + Abgas. Einfacher Ansatz:
 
 mit η_i,eff = η_i,base · η_ign · η_λ und η_cool ≈ 0,25–0,30. Ergebnis soll im Bereich 700–950 °C bei Volllast liegen, sonst η_cool anpassen.
 
+**Wärmeverlust in Auslasskanal und Krümmer** (seit Iteration 14): Im Leerlauf strömt wenig Gas, es hat viel Zeit zum Abkühlen. Rohr mit gekühlter Wand (NTU-Ansatz, wie beim Wärmetauscher):
+
+  T = T_wand + (T_exh − T_wand) · exp(−UA / (ṁ_exh · c_p,exh))
+
+mit T_wand ≈ Motortemperatur und UA ≈ 3 W/K für 3,0 l (skaliert mit dem Hubraum) **[prüfen]**. Leerlauf: ~1000 → ~545 °C, Volllast: nur 5–10 K weniger.
+
+### 2.10b Motortemperatur und kalte Reibung (Iteration 14)
+Die Kühlwärme heizt den Motor bis zum Thermostat (90 °C):
+
+  C_mot · dT_mot/dt = η_cool · ṁ_fuel · H_u,  T_mot ≤ 90 °C
+
+mit C_mot ≈ 60 kJ/K für 3,0 l. Wärmeabgabe an die Umgebung ist vernachlässigt. Kaltes Öl ist zäh: fmep · (1 + k_kalt · s) mit k_kalt ≈ 0,8 und s = 1 bei Umgebungstemperatur, 0 bei 90 °C **[prüfen]**. Bei warmem Motor ist der Faktor genau 1. Vereinfachung: keine Kaltstartanfettung, weil das Modell auch keinen Wandfilm hat, den sie ausgleichen würde.
+
 ### 2.10a Unverbrannter Kraftstoff, Nachverbrennung und Katalysator (Iteration 7b)
 Zwei Wege führen Kraftstoff unverbrannt in den Auspuff:
 1. **Zu fett** (λ < 1): Es fehlt Sauerstoff, der Überschuss m_fuel − m_air/AFR_st kann auch im Auspuff nicht verbrennen (kein O₂).
@@ -189,10 +202,10 @@ mit θ₀ ≈ 25° (bis dahin brennt alles im Zylinder aus; die Leerlauf-Momente
 
 **Katalysatortemperatur** als träges Glied erster Ordnung (Wärmekapazität des Kats):
 
-  dT_cat/dt = (T_cat,target − T_cat) / τ_cat,  T_cat,target = T_exh + ΔT_ab
+  dT_cat/dt = (T_cat,target − T_cat) / τ_cat · ṁ_exh / (ṁ_exh + ṁ₀),  T_cat,target = T_exh + ΔT_ab
   ΔT_ab = η_ab · m_ab · H_u / (m_exh · c_p,exh)
 
-mit τ_cat ≈ 10 s und η_ab ≈ 0,5 (Anteil, der wirklich nachverbrennt). Während der Schubabschaltung fliesst nur kühle Luft durch, der Kat kühlt ab. Bei kaltem Kat (< ~480 °C) entzündet sich das Gemisch im Auspuff kaum; voll «knallbereit» ist er ab ~630 °C. Das ist auch der Grund, warum Serien-ECUs nach einem Kaltstart den Leerlauf anheben und spät zünden: Das heisse Abgas heizt den Kat schnell auf (Backlog).
+mit τ_cat ≈ 10 s, ṁ₀ ≈ 2 g/s (wenig Gas bringt wenig Wärme) und η_ab ≈ 0,5 (Anteil, der wirklich nachverbrennt). Während der Schubabschaltung fliesst nur kühle Luft durch, der Kat kühlt ab. Bei kaltem Kat (< ~480 °C) entzündet sich das Gemisch im Auspuff kaum; voll «knallbereit» ist er ab ~580 °C. Das ist auch der Grund, warum Serien-ECUs nach einem Kaltstart den Leerlauf anheben und spät zünden: Das heisse Abgas heizt den Kat schnell auf (§3.6).
 
 ### 2.11 Drehdynamik
   J_eng · dω/dt = T_e − T_load
@@ -246,6 +259,14 @@ In echten ECUs (Speeduino) sind VE und Zündung typischerweise 16 × 16 Tabellen
 - **TunerStudio .ini** («ECU Definition File»): beschreibt Tabellen, Achsen, Skalierungen und Gauges. Spezifikation als PDF von EFI Analytics.
 - **.msq**: Tune-Dateien als XML. Ein Import ist ein späteres Ziel (Iteration 13).
 - rusEFI und Speeduino sind **GPL**. Konzepte und Formate studieren, Code nicht kopieren.
+
+### 3.6 Kaltstart und Kat-Heizen (Iteration 14)
+Ein Kat konvertiert erst ab seiner Anspringtemperatur (Light-off, grob 250–400 °C). Bis dahin arbeitet die ECU gegen den Wirkungsgrad:
+- **Leerlauf anheben:** N_soll = N_leer + 150/min · s + 300/min (solange geheizt wird). Ein Leerlaufluftventil neben der Drosselklappe regelt mit PI darauf. Mehr Gas pro Sekunde bringt mehr Wärme.
+- **Spät zünden** (15° zurück): schlechter Wirkungsgrad heisst heisses Abgas (§2.7, §2.10).
+- **Keine Schubabschaltung,** solange geheizt wird: kalte Luft würde den Kat wieder kühlen.
+
+Ende bei 450 °C (mit Reserve). Danach sinkt der Leerlauf auf den Kaltwert und mit der Motortemperatur weiter auf normal. Der Referenzmotor braucht dafür ~10 s, ein echtes Auto eher 20–60 s.
 
 ---
 

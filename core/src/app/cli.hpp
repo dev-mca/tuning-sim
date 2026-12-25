@@ -28,6 +28,7 @@ enum class CliMode {
     SoundSweep,
     SoundBlips,
     SoundLaunch,
+    SoundColdStart,
     SoundDrive,
     SoundBoost,
     Version,
@@ -58,9 +59,10 @@ struct CliOptions {
     bool overrunFuelCut = true;
     double overrunRetard_deg = 0.0;
     double overrunEnrichment = 0.0;
-    std::string soundLaunchFile; // target of --sound-launch
-    std::string soundDriveFile;  // target of --sound-drive
-    std::string soundBoostFile;  // target of --sound-boost
+    std::string soundLaunchFile;    // target of --sound-launch
+    std::string soundColdStartFile; // target of --sound-cold-start
+    std::string soundDriveFile;     // target of --sound-drive
+    std::string soundBoostFile;     // target of --sound-boost
     BlowOffType blowOff = BlowOffType::Atmospheric;
     bool flatShift = true; // --no-flat-shift turns it off for --sound-drive
     double launch_rpm = kDefaultLaunch_rpm;

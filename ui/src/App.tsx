@@ -22,6 +22,7 @@ import { DrivetrainPanel } from './ui/drivetrain/DrivetrainPanel.tsx';
 import { LaunchPanel } from './ui/launch/LaunchPanel.tsx';
 import { OverrunPanel } from './ui/overrun/OverrunPanel.tsx';
 import { TablePanel } from './ui/table/TablePanel.tsx';
+import { WarmUpPanel } from './ui/warmup/WarmUpPanel.tsx';
 
 /**
  * Composition root: the only place that decides which SimSource the UI uses. Switching the
@@ -91,6 +92,7 @@ function Cockpit({ onSourceChange }: { onSourceChange: (kind: SourceKind) => voi
           <KnockPanel />
           <ExhaustPanel />
           <DrivetrainPanel />
+          <WarmUpPanel />
           <CarPanel />
         </div>
         <div className="flex min-w-0 flex-col gap-4">

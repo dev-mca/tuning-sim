@@ -34,6 +34,7 @@ launches the car. 'Roller run' in the dyno panel measures power at the wheels.
 The engine list at the top loads another engine; turbo engines add the 'Boost' panel (ADR 0016),
 supercharged ones the 'Supercharger' panel with the pulley slider (ADR 0017). The
 'Exhaust header' panel sets the primary length and the pulse model of the sound (ADR 0018).
+'Cold start' restarts the engine at 25 °C with a raised idle (ADR 0020).
 The 'Car' panel shows the car on the rollers in 3D: wheels, squat, brake lights, flames (ADR 0019).
 
 ## Structure (iterations 5 and 6, ADR 0005/0006)

@@ -198,19 +198,31 @@ int loudWindows(std::span<const float> mono, float threshold) {
 
 TEST_CASE("a pops tune bangs in overrun, the stock tune stays quiet") {
     const EngineDefinition& definition = test::referenceEngine().definition;
-    const std::vector<float> stock = left(renderBlipSound(definition, OverrunSettings{}));
-    const std::vector<float> pops =
-        left(renderBlipSound(definition, OverrunSettings{false, 35.0, 0.1}));
     constexpr float kBangThreshold = 0.15F;
-    // Second lift-off (8.0 s ...): the catalyst is hot from the pops of the first one.
-    const std::vector<float> stockOverrun = section(stock, 8.1, 9.5);
-    const std::vector<float> popsOverrun = section(pops, 8.1, 9.5);
+    // Both lift-offs (2.5 s and 8.0 s). Bangs are random events: three sequences together tell
+    // about the tune, one alone mostly about its seed.
+    const auto overrunPhases = [&](const OverrunSettings& settings, std::uint32_t seed,
+                                   std::vector<float>& phases) {
+        const std::vector<float> sound = left(
+            renderBlipSound(definition, settings, static_cast<std::uint32_t>(kSampleRate), seed));
+        const auto [low, high] = std::minmax_element(sound.begin(), sound.end());
+        CHECK(*low >= -1.0F);
+        CHECK(*high <= 1.0F);
+        for (const double start_s : {2.6, 8.1}) {
+            const std::vector<float> phase = section(sound, start_s, start_s + 1.4);
+            phases.insert(phases.end(), phase.begin(), phase.end());
+        }
+    };
+    std::vector<float> stockOverrun;
+    overrunPhases(OverrunSettings{}, 1, stockOverrun);
+    std::vector<float> popsOverrun;
+    constexpr int kSequences = 3;
+    for (std::uint32_t seed = 1; seed <= kSequences; ++seed) {
+        overrunPhases(OverrunSettings{false, 35.0, 0.1}, seed, popsOverrun);
+    }
     CHECK(loudWindows(stockOverrun, kBangThreshold) == 0);
-    CHECK(loudWindows(popsOverrun, kBangThreshold) >= 5);
+    CHECK(loudWindows(popsOverrun, kBangThreshold) >= 5 * 2 * kSequences);
     CHECK(rms(popsOverrun) > 3.0 * rms(stockOverrun));
-    const auto [low, high] = std::minmax_element(pops.begin(), pops.end());
-    CHECK(*low >= -1.0F);
-    CHECK(*high <= 1.0F);
 }
 
 TEST_CASE("switching the fuel cut off alone gives a soft burble without bangs") {
@@ -240,7 +252,11 @@ TEST_CASE("a 2-step bangs at the launch speed, the stock limiter does not") {
 }
 
 TEST_CASE("flat shift is audible: the shift cut is quiet, a no-lift shift without it flares") {
-    const EngineDefinition& definition = test::referenceEngine().definition;
+    // With a catalyst that stays cold nothing bangs in the exhaust: only the missing combustion
+    // is compared, not where the random bangs happen to fall.
+    EngineDefinition definition = test::referenceEngine().definition;
+    definition.afterburn.catalystInitial_K = 300.0;
+    definition.afterburn.catalystTimeConstant_s = 1.0e9;
     const LaunchSettings flat{true, units::rpmToRadS(4000.0), 10.0, true};
     LaunchSettings plain = flat;
     plain.flatShift = false;

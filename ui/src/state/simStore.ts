@@ -254,6 +254,11 @@ export class SimStore {
     this.send({ type: 'setClutch', payload: { pressed } });
   }
 
+  /** Restarts the engine, cold or at running temperature; the gearbox goes to neutral. */
+  startEngine(cold: boolean): void {
+    this.send({ type: 'startEngine', payload: { cold } });
+  }
+
   /** Presses (full brake) or releases the brake pedal; repeated calls send nothing. */
   setBrake(pressed: boolean): void {
     if (this.snapshot.brakePressed === pressed) {

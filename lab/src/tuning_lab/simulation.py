@@ -7,8 +7,14 @@ docs/plan.md §2.3 and research.md §9: fixed time step (1 ms), deterministic.
 
 from dataclasses import dataclass
 
+from tuning_lab import units
 from tuning_lab.charging import ChargingState, Turbocharger
-from tuning_lab.constants import AMBIENT_PRESSURE_PA, AMBIENT_TEMPERATURE_K
+from tuning_lab.constants import (
+    AMBIENT_PRESSURE_PA,
+    AMBIENT_TEMPERATURE_K,
+    LOWER_HEATING_VALUE_GASOLINE_J_KG,
+    WARM_ENGINE_TEMPERATURE_K,
+)
 from tuning_lab.ecu import Ecu, EcuCommand, Tune
 from tuning_lab.engine_definition import EngineDefinition
 from tuning_lab.intake import (
@@ -20,11 +26,15 @@ from tuning_lab.knock import KnockDetector
 from tuning_lab.mvm import EngineModel, EngineOutputs, OperatingPoint
 from tuning_lab.supercharger import Supercharger, SuperchargerState
 from tuning_lab.table import Table2D
+from tuning_lab.warm_up import WarmUpControl
 
 DEFAULT_TIME_STEP_S = 1.0e-3
 MANIFOLD_SUBSTEPS = 10
 """Manifold substeps per time step. Near wide-open throttle the manifold time constant drops
 below 1 ms (steep throttle flow function); 10 substeps of 0.1 ms keep explicit Euler stable."""
+
+STARTER_SPEED_RAD_S = units.rpm_to_rad_s(450.0)
+"""Speed at which the starter lets go; above the stall speed of the drivetrain."""
 
 MIN_MANIFOLD_PRESSURE_PA = 1.0e3
 """Lower bound so that the model never sees a vacuum (protects divisions)."""
@@ -44,6 +54,8 @@ class SimulationState:
     catalyst_temperature_k: float
     manifold_temperature_k: float = AMBIENT_TEMPERATURE_K
     knock_index: float = 0.0
+    engine_temperature_k: float = WARM_ENGINE_TEMPERATURE_K
+    """Coolant (research.md §2.10b)."""
     charging: ChargingState | None = None
     """The turbocharger; None for other engines."""
     supercharger: SuperchargerState | None = None
@@ -68,6 +80,7 @@ class EngineSimulation:
             definition.rev_limit_rad_s,
             definition.rev_limit_hysteresis_rad_s,
             definition.overrun_cut,
+            WarmUpControl(definition.cold_start, definition.idle_speed_rad_s),
             time_step_s,
         )
         self._charger: Turbocharger | Supercharger | None = None
@@ -84,6 +97,7 @@ class EngineSimulation:
         self._manifold_pressure_pa = AMBIENT_PRESSURE_PA
         self._manifold_temperature_k = AMBIENT_TEMPERATURE_K
         self._catalyst_temperature_k = definition.afterburn.catalyst_initial_k
+        self._engine_temperature_k = WARM_ENGINE_TEMPERATURE_K
         self._pending: tuple[float, EcuCommand, EngineOutputs] | None = None
 
     @property
@@ -128,6 +142,7 @@ class EngineSimulation:
         if charger is not None:
             upstream_pressure = charger.boost_pressure_pa
             self._manifold_temperature_k = charger.charge_temperature_k
+        self._ecu.observe_temperatures(self._engine_temperature_k, self._catalyst_temperature_k)
         command = self._ecu.update(
             self._speed_rad_s,
             self._manifold_pressure_pa,
@@ -139,7 +154,7 @@ class EngineSimulation:
             charger.update_valves(
                 command.wastegate_duty, self._manifold_pressure_pa, self._speed_rad_s, dt
             )
-        self._integrate_manifold(throttle, dt)
+        self._integrate_manifold(throttle, command.idle_air, dt)
         turbine_rise = charger.turbine_pressure_rise_pa if charger is not None else 0.0
         outputs = self._model.evaluate(
             OperatingPoint(
@@ -153,6 +168,7 @@ class EngineSimulation:
                 charger_torque_nm=charger.drive_torque_nm if charger is not None else 0.0,
                 octane_ron=self._ecu.tune.knock.octane_ron,
                 knock_index=self._knock.index,
+                engine_temperature_k=self._engine_temperature_k,
             )
         )
         self._knock.update(outputs.knock_excess_deg, dt)
@@ -179,6 +195,7 @@ class EngineSimulation:
         acceleration = (outputs.brake_torque_nm - load_torque_nm) / self._definition.inertia_kg_m2
         self._speed_rad_s = max(0.0, self._speed_rad_s + dt * acceleration)
         self._update_catalyst(outputs, dt)
+        self._update_engine_temperature(outputs, dt)
         self._time_s += dt
         charger = self._charger
         return SimulationState(
@@ -192,6 +209,7 @@ class EngineSimulation:
             catalyst_temperature_k=self._catalyst_temperature_k,
             manifold_temperature_k=self._manifold_temperature_k,
             knock_index=self._knock.index,
+            engine_temperature_k=self._engine_temperature_k,
             charging=charger.state() if isinstance(charger, Turbocharger) else None,
             supercharger=charger.state() if isinstance(charger, Supercharger) else None,
         )
@@ -199,6 +217,15 @@ class EngineSimulation:
     def set_speed_rad_s(self, speed_rad_s: float) -> None:
         """Sets the crank speed, e.g. when the clutch locks or the starter restarts the engine."""
         self._speed_rad_s = max(0.0, speed_rad_s)
+
+    def restart(self, cold: bool) -> None:
+        """The starter turns the engine: cold (everything at ambient) or at running temperature."""
+        initial = self._definition.afterburn.catalyst_initial_k
+        self._engine_temperature_k = AMBIENT_TEMPERATURE_K if cold else WARM_ENGINE_TEMPERATURE_K
+        self._catalyst_temperature_k = AMBIENT_TEMPERATURE_K if cold else initial
+        self._manifold_pressure_pa = AMBIENT_PRESSURE_PA
+        self._speed_rad_s = STARTER_SPEED_RAD_S
+        self._ecu.restart(cold)
 
     def set_shift_cut_request(self, requested: bool) -> None:
         """The gearbox is shifting (torque interruption): flat shift may cut the spark."""
@@ -208,14 +235,31 @@ class EngineSimulation:
         """First-order lag towards exhaust temperature plus afterburn (research.md §2.10a)."""
         target = outputs.exhaust_temperature_k + outputs.afterburn_temperature_rise_k
         time_constant = self._definition.afterburn.catalyst_time_constant_s
+        # Little gas carries little heat: the catalyst follows slowly at idle (§2.10a).
+        flow = outputs.air_mass_flow_kg_s + outputs.fuel_mass_flow_kg_s
+        flow_factor = flow / (flow + self._definition.thermal.catalyst_flow_scale_kg_s)
         self._catalyst_temperature_k = (
             self._catalyst_temperature_k
-            + dt * (target - self._catalyst_temperature_k) / time_constant
+            + dt * (target - self._catalyst_temperature_k) / time_constant * flow_factor
         )
 
-    def _integrate_manifold(self, throttle: float, dt: float) -> None:
+    def _update_engine_temperature(self, outputs: EngineOutputs, dt: float) -> None:
+        """The wall heat of the combustion warms the engine; the thermostat holds the end."""
+        heat_w = (
+            self._definition.combustion.cooling_fraction
+            * outputs.fuel_mass_flow_kg_s
+            * LOWER_HEATING_VALUE_GASOLINE_J_KG
+        )
+        self._engine_temperature_k = min(
+            WARM_ENGINE_TEMPERATURE_K,
+            self._engine_temperature_k
+            + dt * heat_w / self._definition.thermal.heat_capacity_j_per_k,
+        )
+
+    def _integrate_manifold(self, throttle: float, idle_air: float, dt: float) -> None:
         intake = self._definition.intake
-        area = throttle_area_m2(throttle, intake)
+        idle_valve = self._definition.cold_start.idle_air_factor * intake.throttle_leak_area_m2
+        area = throttle_area_m2(throttle, intake) + idle_air * idle_valve
         sub_dt = dt / MANIFOLD_SUBSTEPS
         pressure = self._manifold_pressure_pa
         charger = self._charger

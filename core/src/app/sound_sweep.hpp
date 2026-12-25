@@ -58,6 +58,15 @@ struct LaunchScenarioInputs {
                                                    std::uint32_t sampleRate = 48000,
                                                    std::uint32_t seed = 1);
 
+/// Cold start in neutral: starter, raised idle with late ignition until the catalyst is hot, then
+/// the normal cold idle and two short blips (research.md §3.6).
+inline constexpr double kColdStartScenarioDuration_s = 24.0;
+[[nodiscard]] double coldStartScenarioThrottle(double time_s) noexcept;
+
+[[nodiscard]] std::vector<float> renderColdStartSound(const EngineDefinition& definition,
+                                                      std::uint32_t sampleRate = 48000,
+                                                      std::uint32_t seed = 1);
+
 /// Drive on the roller dyno: 1st gear, clutch pressed, full throttle from 0.5 s (2-step),
 /// clutch up at 2.5 s, upshifts at 6500 1/min up to 3rd gear, 10 s. Lets you hear launch,
 /// clutch slip, shifts and (with flat shift) the bangs of the shift cut.
