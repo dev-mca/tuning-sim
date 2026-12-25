@@ -1,7 +1,6 @@
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Canvas, useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BufferAttribute, BufferGeometry, DoubleSide, type Mesh } from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import { tablePosition } from '../../domain/operatingPoint.ts';
 import { formatClean } from '../../domain/units.ts';
@@ -9,6 +8,7 @@ import type { TableData } from '../../protocol/messages.ts';
 import type { SimStore } from '../../state/simStore.ts';
 import { useStore } from '../../state/StoreContext.ts';
 import { SURFACE } from '../theme/palette.ts';
+import { OrbitRig } from '../three/OrbitRig.tsx';
 import {
   axisLabelBins,
   axisTitle,
@@ -56,7 +56,11 @@ export function SurfaceScene({ table }: { table: TableData }) {
       <TableSurface table={table} />
       <AxisFrame key={fontsReady ? 'fonts' : 'fallback'} table={table} />
       <OperatingPointMarker table={table} store={store} />
-      <OrbitRig />
+      <OrbitRig
+        targetHeight={ORBIT_TARGET_HEIGHT}
+        minDistance={MIN_DISTANCE}
+        maxDistance={MAX_DISTANCE}
+      />
     </Canvas>
   );
 }
@@ -231,35 +235,6 @@ function OperatingPointMarker({ table, store }: { table: TableData; store: SimSt
       </mesh>
     </>
   );
-}
-
-/** Mouse orbit (left drag), zoom (wheel) and pan (right drag) with three's OrbitControls. */
-function OrbitRig() {
-  const camera = useThree((three) => three.camera);
-  const element = useThree((three) => three.gl.domElement);
-  const controls = useRef<OrbitControls | null>(null);
-
-  useEffect(() => {
-    const orbit = new OrbitControls(camera, element);
-    orbit.target.set(0, ORBIT_TARGET_HEIGHT, 0);
-    orbit.enableDamping = true;
-    orbit.minDistance = MIN_DISTANCE;
-    orbit.maxDistance = MAX_DISTANCE;
-    // Never look from below the floor: the surface is read from above.
-    orbit.maxPolarAngle = Math.PI / 2;
-    orbit.update();
-    controls.current = orbit;
-    return () => {
-      orbit.dispose();
-      controls.current = null;
-    };
-  }, [camera, element]);
-
-  // Damping needs an update every frame to glide out after the mouse is released.
-  useFrame(() => {
-    controls.current?.update();
-  });
-  return null;
 }
 
 /** Labels are drawn into canvases; redraw them once the web font is available. */

@@ -3,13 +3,19 @@ import { useSnapshot } from '../../state/StoreContext.ts';
 import { LiveReadouts } from './LiveReadouts.tsx';
 import { type GaugeZone, RadialGauge } from './RadialGauge.tsx';
 
-/** Dial range of the tachometer: a little beyond the limiter so the red zone is visible. */
-const TACHO_MAX_RPM = 8000;
 const DEFAULT_REV_LIMIT_RPM = 7000;
 /** Width of the red zone below the limiter and the warning zone before it. */
 const REDLINE_BAND_RPM = 500;
 const WARN_BAND_RPM = 1000;
 const RPM_PER_TICK_LABEL = 1000;
+const MIN_TACHO_MAX_RPM = 8000;
+/** The dial ends at least this far beyond the limiter, so the red zone is visible. */
+const TACHO_RESERVE_RPM = 500;
+
+function tachoMaxRpm(revLimit_rpm: number): number {
+  const needed = Math.ceil((revLimit_rpm + TACHO_RESERVE_RPM) / RPM_PER_TICK_LABEL);
+  return Math.max(needed * RPM_PER_TICK_LABEL, MIN_TACHO_MAX_RPM);
+}
 
 const LAMBDA_ZONES: readonly GaugeZone[] = [
   { from: 0.7, to: 0.75, tone: 'danger' },
@@ -33,13 +39,14 @@ export function GaugeCluster() {
   const { hello, engineMode } = useSnapshot();
   const revLimit = hello?.engine.revLimit_rpm ?? DEFAULT_REV_LIMIT_RPM;
   const charged = (hello?.engine.charging ?? 'none') !== 'none';
+  const tachoMax = tachoMaxRpm(revLimit);
   const rpmZones: GaugeZone[] = [
     {
       from: revLimit - REDLINE_BAND_RPM - WARN_BAND_RPM,
       to: revLimit - REDLINE_BAND_RPM,
       tone: 'warn',
     },
-    { from: revLimit - REDLINE_BAND_RPM, to: TACHO_MAX_RPM, tone: 'danger' },
+    { from: revLimit - REDLINE_BAND_RPM, to: tachoMax, tone: 'danger' },
   ];
 
   return (
@@ -79,7 +86,7 @@ export function GaugeCluster() {
           label="Engine speed"
           unit="1/min"
           min={0}
-          max={TACHO_MAX_RPM}
+          max={tachoMax}
           majorStep={RPM_PER_TICK_LABEL}
           minorPerMajor={4}
           zones={rpmZones}
