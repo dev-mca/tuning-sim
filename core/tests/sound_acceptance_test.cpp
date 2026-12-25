@@ -271,3 +271,25 @@ TEST_CASE("flat shift is audible: the shift cut is quiet, a no-lift shift withou
     CHECK(*low >= -1.0F);
     CHECK(*high <= 1.0F);
 }
+
+TEST_CASE("with a hot exhaust a flat shift bangs clearly (research.md §6.7)") {
+    // Bangs are random: take the typical peak of several drives, not a single one.
+    EngineDefinition definition = test::referenceEngine().definition;
+    definition.afterburn.catalystInitial_K = kPopFullyHot_K + 50.0;
+    definition.afterburn.catalystTimeConstant_s = 1.0e9; // stays hot
+    const LaunchSettings flat{true, units::rpmToRadS(4000.0), 10.0, true};
+    std::vector<float> peaks;
+    for (std::uint32_t seed = 1; seed <= 5; ++seed) {
+        const std::vector<float> sound =
+            left(renderDriveSound(definition, flat, static_cast<std::uint32_t>(kSampleRate), seed));
+        const std::vector<float> shift = section(sound, 5.30, 5.45);
+        peaks.push_back(
+            std::abs(*std::max_element(shift.begin(), shift.end(), [](float a, float b) {
+                return std::abs(a) < std::abs(b);
+            })));
+        CHECK(*std::max_element(sound.begin(), sound.end()) <= 1.0F);
+    }
+    std::sort(peaks.begin(), peaks.end());
+    MESSAGE("flat shift peaks " << peaks.front() << " .. " << peaks[2] << " .. " << peaks.back());
+    CHECK(peaks[2] > 0.25F);
+}

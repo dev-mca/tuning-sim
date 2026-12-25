@@ -22,7 +22,8 @@ public:
     void reset() noexcept;
 
     /// An exhaust valve just opened; schedules a bang with probability `rate` (0..1).
-    void onExhaustEvent(float rate) noexcept;
+    /// `strength` (0..1) lifts the smallest bangs: 1 = every bang is a big one.
+    void onExhaustEvent(float rate, float strength = 0.0F) noexcept;
 
     /// Next mono sample of all running bangs.
     float process() noexcept;
@@ -36,7 +37,8 @@ public:
     static constexpr double kMinThumpHz = 70.0;
     static constexpr double kMaxThumpHz = 140.0;
     static constexpr float kThumpShare = 0.6F;
-    /// Amplitude = small + (big - small) * u^3: mostly crackles, sometimes a big bang.
+    /// Amplitude = small + (big - small) * (s + (1 - s) u^3), s = strength: mostly crackles,
+    /// sometimes a big bang.
     static constexpr float kSmallAmplitude = 0.25F;
     static constexpr float kBigAmplitude = 2.0F;
     static constexpr std::size_t kMaxBangs = 8;

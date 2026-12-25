@@ -46,6 +46,7 @@ SoundTarget soundTargetFor(const AcousticParams& params) noexcept {
     SoundTarget target;
     target.speed_rpm = std::max(0.0, radSToRpm(params.speed_rad_s));
     target.afterburnRate = static_cast<float>(std::clamp(params.afterburnRate, 0.0, 1.0));
+    target.afterburnStrength = static_cast<float>(std::clamp(params.afterburnStrength, 0.0, 1.0));
     target.charger = chargerTargetFor(params);
     target.primaryScale = params.primaryScale;
     target.gasDynamicPulses = params.gasDynamicPulses;
