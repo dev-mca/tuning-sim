@@ -144,6 +144,12 @@ export interface EngineState {
   shifting?: boolean;
   /** Brake pedal 0..1 (since iteration 10b). */
   brake?: number;
+  /** Engine temperature (iteration 14); 90 °C is warm. */
+  coolant_C?: number;
+  /** Idle speed the ECU aims for: raised after a cold start. */
+  idleTarget_rpm?: number;
+  /** Raised idle and late ignition until the catalyst converts. */
+  catalystHeating?: boolean;
 }
 
 /** What the ECU does when the driver lifts off at speed (research.md §3.3). */
@@ -306,6 +312,7 @@ export type ClientMessage =
   | Envelope<'shift', { gear: number }>
   | Envelope<'setClutch', { pressed: boolean }>
   | Envelope<'setBrake', { value: number }>
+  | Envelope<'startEngine', { cold: boolean }>
   | Envelope<'startRollerRun', StartRollerRunPayload>
   | Envelope<'getBoostSettings', Record<string, never>>
   | Envelope<'setBoostSettings', BoostSettings>

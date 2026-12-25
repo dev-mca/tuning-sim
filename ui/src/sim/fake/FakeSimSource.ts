@@ -239,6 +239,9 @@ export class FakeSimSource implements SimSource {
         this.engine.setBrake(message.payload.value);
         this.ack(message.id);
         return;
+      case 'startEngine':
+        this.error(message.id, 'the fake engine is always warm, a cold start needs simcore');
+        return;
       case 'setClutch':
         this.engine.setClutch(message.payload.pressed);
         this.ack(message.id);

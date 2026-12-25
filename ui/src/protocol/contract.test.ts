@@ -150,6 +150,9 @@ const state: Required<EngineState> = {
   clutchLocked: false,
   shifting: false,
   brake: 0,
+  coolant_C: 90,
+  idleTarget_rpm: 750,
+  catalystHeating: false,
 };
 
 const table: TableData = {
@@ -264,6 +267,7 @@ const CLIENT_SAMPLES: Sample<ClientMessage> = {
   shift: { v: 1, type: 'shift', id: '12', payload: { gear: 2 } },
   setClutch: { v: 1, type: 'setClutch', id: '13', payload: { pressed: true } },
   setBrake: { v: 1, type: 'setBrake', id: '15', payload: { value: 1 } },
+  startEngine: { v: 1, type: 'startEngine', id: '27', payload: { cold: true } },
   startRollerRun: { v: 1, type: 'startRollerRun', id: '14', payload: rollerRun },
   getBoostSettings: { v: 1, type: 'getBoostSettings', id: '16', payload: {} },
   setBoostSettings: { v: 1, type: 'setBoostSettings', id: '17', payload: boost },
