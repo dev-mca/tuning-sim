@@ -10,6 +10,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import type { DynoRun } from '../state/dynoRuns.ts';
+import { OPEN_EXHAUST_SYSTEM, STOCK_EXHAUST_SYSTEM } from '../domain/exhaust.ts';
 import { selectAll } from '../domain/selection.ts';
 import { adjustCells } from '../domain/tableEdit.ts';
 import { simcoreUrl } from '../sim/createSource.ts';
@@ -23,6 +25,12 @@ const SWEEP = { rpmFrom: 2000, rpmTo: 4500, rate_rpm_s: 1000, pedal: 1 };
 const RETARD_DEG = -5;
 const POLL_MS = 50;
 const TIMEOUT_MS = 20_000;
+
+/** The latest dyno run once it is another one than `before`; old runs drop out of the list. */
+function newRun(store: SimStore, before: DynoRun | undefined): DynoRun | undefined {
+  const latest = store.getSnapshot().runs.at(-1);
+  return latest === before ? undefined : latest;
+}
 
 async function waitFor<T>(what: string, read: () => T | undefined | null | false): Promise<T> {
   const deadline = Date.now() + TIMEOUT_MS;
@@ -196,19 +204,41 @@ describe('UI store against a live simcore', () => {
   );
 
   it(
+    'an open exhaust gives a little more torque at high speed',
+    async () => {
+      const exhaust = await waitFor('the exhaust', () => store.getSnapshot().exhaust);
+      const run = async () => {
+        const before = store.getSnapshot().runs.at(-1);
+        store.startSweep({ rpmFrom: 5800, rpmTo: 6400, rate_rpm_s: 600, pedal: 1 });
+        const { result } = await waitFor('the run', () => newRun(store, before));
+        return Math.max(...result.torque_Nm);
+      };
+      const { primaryLength_m, pulseModel } = exhaust;
+      const stock = await run();
+      store.setExhaust({ primaryLength_m, pulseModel, ...OPEN_EXHAUST_SYSTEM });
+      const open = await run();
+      store.setExhaust({ primaryLength_m, pulseModel, ...STOCK_EXHAUST_SYSTEM });
+      expect(open).toBeGreaterThan(stock + 1);
+      expect(open).toBeLessThan(stock + 10);
+    },
+    2 * TIMEOUT_MS,
+  );
+
+  it(
     'a longer exhaust header changes the torque curve and the lambda',
     async () => {
       const exhaust = await waitFor('the exhaust', () => store.getSnapshot().exhaust);
       const run = async () => {
-        const runs = store.getSnapshot().runs.length;
+        const before = store.getSnapshot().runs.at(-1);
         store.startSweep({ rpmFrom: 5200, rpmTo: 5800, rate_rpm_s: 600, pedal: 1 });
-        const { result } = await waitFor('the run', () => store.getSnapshot().runs[runs]);
+        const { result } = await waitFor('the run', () => newRun(store, before));
         return result;
       };
       const stock = await run();
-      store.setExhaust({ primaryLength_m: 0.95, pulseModel: 'classic' });
+      store.setExhaust({ ...STOCK_EXHAUST_SYSTEM, primaryLength_m: 0.95, pulseModel: 'classic' });
       const longPipes = await run();
       store.setExhaust({
+        ...STOCK_EXHAUST_SYSTEM,
         primaryLength_m: exhaust.stockPrimaryLength_m,
         pulseModel: exhaust.pulseModel,
       });

@@ -422,7 +422,7 @@ TEST_CASE("the exhaust manifold is validated, applied and broadcast") {
     SimulationService service(test::referenceEngine(), bus, bus);
     bus.push(GetExhaustSettings{});
     bus.push(SetExhaustSettings{{0.1, PulseModel::Classic}});
-    bus.push(SetExhaustSettings{{0.95, PulseModel::GasDynamics}});
+    bus.push(SetExhaustSettings{{0.95, PulseModel::GasDynamics, kOpenExhaust}});
     service.step();
     CHECK(bus.count<ErrorReply>() == 1);
     CHECK(bus.count<Ack>() == 1);

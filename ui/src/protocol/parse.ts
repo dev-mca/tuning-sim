@@ -108,6 +108,9 @@ const REQUIRED_FIELDS: Readonly<
   exhaustSettings: [
     ['primaryLength_m', 'number'],
     ['pulseModel', 'string'],
+    ['catalyst', 'string'],
+    ['frontSilencer', 'boolean'],
+    ['rearMuffler', 'string'],
     ['stockPrimaryLength_m', 'number'],
     ['affectsTorque', 'boolean'],
   ],

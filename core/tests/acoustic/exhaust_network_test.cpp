@@ -73,3 +73,26 @@ TEST_CASE("dual exhaust V8 sends each bank to its own side") {
     }
     CHECK(left > 3.0 * right);
 }
+
+TEST_CASE("a chamber is an acoustic filter: it damps, stays stable and is undone by area 1") {
+    const auto energy = [](const SilencerAreas& areas) {
+        const LayoutSpec layout = makeLayout(LayoutId::Inline6);
+        ExhaustNetwork network(layout, kSampleRate);
+        network.setSilencers(areas);
+        std::vector<float> sources(layout.cylinders.size(), 0.0F);
+        double early = 0.0;
+        double late = 0.0;
+        for (std::size_t n = 0; n < 96000; ++n) {
+            sources[0] = (n == 0) ? 1.0F : 0.0F;
+            const StereoSample out = network.process(sources);
+            const double power = static_cast<double>(out.left * out.left);
+            (n < 48000 ? early : late) += power;
+        }
+        CHECK(late < 1.0e-6 * early);
+        return early;
+    };
+    const double plain = energy({});
+    CHECK(energy({4.0F, 8.0F}) < plain);
+    CHECK(energy({1.0F, 1.0F}) == plain);
+    CHECK(energy({0.0F, -3.0F}) == plain); // never narrower than the pipe
+}

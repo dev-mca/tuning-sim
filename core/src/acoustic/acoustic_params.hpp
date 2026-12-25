@@ -38,6 +38,10 @@ struct AcousticParams {
     double primaryScale = 1.0;          // length of the primaries / stock length
     bool gasDynamicPulses = false;      // pulse shapes of the 0D cylinder model
     double manifoldPressureRatio = 1.0; // manifold / ambient pressure
+    SilencerAreas silencers{};
+    double exhaustLevel = 1.0; // openness of the system, see SoundTarget
+    double exhaustTone = 1.0;
+    double exhaustPresence = 0.0;
 };
 
 /// Maps the engine's operating point to the sound (research.md §6.2 step 3):

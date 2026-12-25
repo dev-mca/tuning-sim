@@ -163,6 +163,7 @@ void SimulationService::handle(const IncomingCommand& incoming) {
                        }
                        exhaust_ = command.settings;
                        car_.engine().setPrimaryLength_m(exhaust_.primaryLength_m);
+                       car_.engine().setExhaustSystem(exhaust_.system);
                        reply(incoming, Ack{});
                        publisher_.send({"", "", exhaustSettingsData()});
                    },

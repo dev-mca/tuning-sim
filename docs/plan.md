@@ -243,6 +243,7 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 | 12 | Tauri-Desktop-App | P3 | Tauri/Rust-Basis | ✅ |
 | 13 | 3D-Kennfeld, 3D-Auto, .msq-Import, Presets | P4 | three.js | ✅ |
 | 14 | Kaltstart, Motortemperatur | – | ECU-Funktion | ✅ |
+| 15 | Abgassystem | – | Akustische Filter | ✅ |
 
 ### Iteration 0 – Repo-Bootstrap
 **Ziel:** Repo mit Struktur und Dokumenten existiert lokal und auf GitHub, CLion kann das Root öffnen.
@@ -376,6 +377,11 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 **Abnahme:** Nach dem Kaltstart hält der Motor eine erhöhte Drehzahl, bis der Kat warm ist, danach sinkt sie; Leerlauf-EGT 400–700 °C; C++ bitgleich.
 **Umgesetzt (2026-12-25):** ADR 0020, research.md §2.10, §2.10b, §3.6. Referenzmotor: 1200/min für ~10 s, danach ~900/min, warm 765/min; EGT im Leerlauf 544 °C (vorher ~1000). Neues Golden File `i6_30_na_cold_start.csv`. Protokoll `startEngine`, UI-Panel «Cold start · warm-up», Hören mit `simcore --sound-cold-start out.wav`.
 
+### Iteration 15 – Abgassystem (aus dem Backlog)
+- Kat, Vorschalldämpfer und Endtopf wählbar, mit Wirkung auf Gegendruck und Klang.
+**Abnahme:** Jede Kombination klingt hörbar anders, offen ist lauter als Serie, Kammertopf leiser; Leistung ändert sich plausibel; Serie bleibt bitgleich.
+**Umgesetzt (2026-12-25):** ADR 0021, research.md §2.8a, §6.4a. Turbomotor offen: 250 → 253 kW und früherer Ladedruck; Sauger nur wenige kW. Pegel im Mittel: Kammertopf ca. −6 dB, Vorschalldämpfer −3 bis −4 dB, offen ca. +6 dB und über 10 % heller. Neues Golden File `i6_30_turbo_open_exhaust_sweep.csv`.
+
 ---
 
 ## 9. Risiken und Gegenmassnahmen
@@ -403,7 +409,6 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 - simcore liefert den Basis-Tune (aus `shared/tables`) mit, damit «Original» in der UI nicht vom Stand beim Verbinden abhängt (ADR 0006)
 - Audio-Ausgabegerät in der UI wählbar machen (simcore spielt auf dem System-Standardgerät, ADR 0007)
 - Ansaug- und Mechanikgeräusch (research.md §6.5) sowie gemessene/entworfene Schalldämpfer-IR (§6.4)
-- Realistisches Abgassystem implementieren (von Krümmer bis Endtopf alle Komponenten)
 - Erledigt in Welle 1 (2026-11-28): Origin-Check im WebSocket-Server (ADR 0011), Achsen auf 6 Dezimalen gerundet
 - Achsen-Rundung nach Rolle statt nach Einheit (`table_units::axisFromSi`, Aufruf in `protocol.cpp`)
 - 3D-Ansicht: gleiche Tabellenauswahl wie der Editor (Auswahl aus `TablePanel` heben), Bearbeiten in 3D, Panel nur auf Knopfdruck

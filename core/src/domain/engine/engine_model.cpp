@@ -125,10 +125,10 @@ EngineOutputs EngineModel::evaluate(const OperatingPoint& point) const noexcept 
     const double airFlow = airPerCycle * cyclesPerSecond;
     const double fuelFlow = fuelPerCycle * cyclesPerSecond;
     const double exhaustFlow = airFlow + fuelFlow;
-    const double exhaustPressure =
-        constants::kAmbientPressure_Pa +
-        definition_.exhaustBackpressureCoefficient * exhaustFlow * exhaustFlow +
-        point.turbinePressureRise_Pa;
+    const double exhaustPressure = constants::kAmbientPressure_Pa +
+                                   definition_.exhaustBackpressureCoefficient *
+                                       exhaustRestriction_ * exhaustFlow * exhaustFlow +
+                                   point.turbinePressureRise_Pa;
     // §2.10b: cold oil is thick; the factor is exactly 1 for a warm engine.
     const double coldFriction =
         1.0 + definition_.thermal.coldFrictionFactor * coldness(point.engineTemperature_K);

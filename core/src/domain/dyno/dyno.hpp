@@ -107,6 +107,7 @@ private:
 [[nodiscard]] std::vector<SweepSample>
 runSweep(const EngineDefinition& definition, const SweepParameters& parameters,
          std::optional<Tune> tune = std::nullopt,
-         std::optional<double> primaryLength_m = std::nullopt);
+         std::optional<double> primaryLength_m = std::nullopt,
+         const ExhaustSystem& exhaustSystem = {});
 
 } // namespace simcore

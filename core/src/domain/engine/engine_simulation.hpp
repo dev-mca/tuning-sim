@@ -9,6 +9,7 @@
 #include "domain/boost/turbocharger.hpp"
 #include "domain/ecu/ecu.hpp"
 #include "domain/engine/engine_model.hpp"
+#include "domain/engine/exhaust_settings.hpp"
 #include "domain/engine/knock.hpp"
 
 #include <algorithm>
@@ -73,6 +74,10 @@ public:
     /// Fits another exhaust manifold with this mean primary length (research.md §7.6a).
     void setPrimaryLength_m(double length_m) noexcept { model_.setPrimaryLength_m(length_m); }
     [[nodiscard]] double primaryLength_m() const noexcept { return model_.primaryLength_m(); }
+    /// Fits other catalysts and silencers (research.md §2.8a).
+    void setExhaustSystem(const ExhaustSystem& system) noexcept {
+        model_.setExhaustRestriction(system.restriction());
+    }
     /// Null without a belt-driven charger.
     [[nodiscard]] Supercharger* supercharger() noexcept { return supercharger_; }
 

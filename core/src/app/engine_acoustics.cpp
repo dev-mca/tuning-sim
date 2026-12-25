@@ -48,6 +48,27 @@ acoustic::LayoutSpec exhaustLayout(const EngineDefinition& definition) {
     return layout;
 }
 
+void applyExhaustSystem(const ExhaustSystem& system, acoustic::AcousticParams& params) noexcept {
+    params.silencers.front = system.frontSilencer ? kFrontSilencerAreaRatio : 1.0F;
+    // The honeycomb of a catalyst damps mainly high frequencies.
+    if (system.catalyst == CatalystType::Sport) {
+        params.exhaustLevel *= 1.02;
+        params.exhaustPresence += 0.2;
+        params.exhaustTone *= 1.1;
+    } else if (system.catalyst == CatalystType::None) {
+        params.exhaustLevel *= 1.05;
+        params.exhaustPresence += 0.5;
+        params.exhaustTone *= 1.25;
+    }
+    if (system.rearMuffler == RearMufflerType::Chamber) {
+        params.silencers.rear = kChamberMufflerAreaRatio;
+        params.exhaustTone *= 0.85;
+    } else if (system.rearMuffler == RearMufflerType::Straight) {
+        params.exhaustPresence += 1.5;
+        params.exhaustTone *= 1.3;
+    }
+}
+
 double catalystHotness(double catalystTemperature_K) noexcept {
     return std::clamp((catalystTemperature_K - kPopLightOff_K) / (kPopFullyHot_K - kPopLightOff_K),
                       0.0, 1.0);
@@ -81,6 +102,7 @@ acoustic::AcousticParams acousticParams(const SimulationState& state,
         params.primaryScale =
             exhaust->primaryLength_m / definition.exhaustGeometry.meanPrimaryLength_m();
         params.gasDynamicPulses = exhaust->pulseModel == PulseModel::GasDynamics;
+        applyExhaustSystem(exhaust->system, params);
     }
     if (state.charging) {
         const ChargingState& charging = *state.charging;

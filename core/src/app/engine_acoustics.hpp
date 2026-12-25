@@ -24,6 +24,14 @@ acousticParams(const SimulationState& state, const EngineDefinition& definition,
                BlowOffType blowOff = BlowOffType::Atmospheric,
                const std::optional<ExhaustSettings>& exhaust = std::nullopt) noexcept;
 
+/// Cross-section of the silencer chambers relative to the pipe (research.md §6.4a).
+inline constexpr float kFrontSilencerAreaRatio = 2.5F;
+inline constexpr float kChamberMufflerAreaRatio = 5.0F;
+
+/// Silencers, level and tone of the exhaust system (research.md §6.4a). The levels are chosen by
+/// ear: a real straight pipe is more than 10 dB louder, which would only drive the limiter.
+void applyExhaustSystem(const ExhaustSystem& system, acoustic::AcousticParams& params) noexcept;
+
 /// Stereo position of the group outlets when the groups are not merged (e.g. V8 banks).
 inline constexpr float kOutletPanSpread = 0.6F;
 

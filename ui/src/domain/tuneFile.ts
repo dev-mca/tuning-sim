@@ -1,3 +1,4 @@
+import { CATALYSTS, type ExhaustSystem, REAR_MUFFLERS } from './exhaust.ts';
 import type {
   BoostSettings,
   CellValue,
@@ -42,7 +43,7 @@ export interface TuneFile {
   /** Supercharger pulley; optional, since iteration 9. */
   supercharger?: SuperchargerSettings;
   /** Exhaust manifold and pulse model; optional, since iteration 11. */
-  exhaust?: ExhaustSettings;
+  exhaust?: StoredExhaustSettings;
 }
 
 /** ECU settings besides the tables; all optional, see TuneFile. */
@@ -260,11 +261,22 @@ function isKnockSettings(value: unknown): value is KnockSettings {
   );
 }
 
-function isExhaustSettings(value: unknown): value is ExhaustSettings {
+/** Exhaust settings as stored; files of iteration 11 know only the header and the pulses. */
+export type StoredExhaustSettings = Pick<ExhaustSettings, 'primaryLength_m' | 'pulseModel'> &
+  Partial<ExhaustSystem>;
+
+function isOptional(value: unknown, allowed: readonly unknown[]): boolean {
+  return value === undefined || allowed.includes(value);
+}
+
+function isExhaustSettings(value: unknown): value is StoredExhaustSettings {
   return (
     isRecord(value) &&
     Number.isFinite(value.primaryLength_m) &&
-    (value.pulseModel === 'classic' || value.pulseModel === 'gasDynamics')
+    (value.pulseModel === 'classic' || value.pulseModel === 'gasDynamics') &&
+    isOptional(value.catalyst, CATALYSTS) &&
+    isOptional(value.frontSilencer, [true, false]) &&
+    isOptional(value.rearMuffler, REAR_MUFFLERS)
   );
 }
 

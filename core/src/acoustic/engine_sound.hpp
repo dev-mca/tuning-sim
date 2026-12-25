@@ -34,6 +34,13 @@ struct SoundTarget {
     bool gasDynamicPulses = false;
     /// Manifold / ambient pressure: selects the gas-dynamic pulse shape.
     float pulseLoad = 1.0F;
+    SilencerAreas silencers{};
+    /// Openness of the exhaust system relative to the reference: level and tone cutoff.
+    float exhaustLevel = 1.0F;
+    float exhaustTone = 1.0F;
+    /// Extra gain above kPresenceCutoffHz: wool and honeycomb swallow mainly these
+    /// frequencies, so they come back when the parts are missing. 0 = reference.
+    float exhaustPresence = 0.0F;
 };
 
 /// Complete exhaust sound of one engine layout (research.md §6.2-6.4, §6.8).
@@ -69,6 +76,8 @@ public:
     static constexpr double kBrightnessSmoothing_s = 0.05;
     /// Slow enough that the changing pipe length only bends the resonance for a moment.
     static constexpr double kPrimaryScaleSmoothing_s = 0.1;
+    static constexpr float kPresenceCutoffHz = 500.0F;
+    static constexpr double kSystemSmoothing_s = 0.1; // fitting other silencers
     /// Upper load limit: retarded ignition can raise the exhaust pulse above full load.
     static constexpr float kMaxLoad = 1.3F;
     /// The tone filter never goes below this, even when very dull.
@@ -83,11 +92,13 @@ private:
     struct Channel {
         Channel(const std::vector<float>& mufflerResponse, float sampleRate);
         FirFilter muffler;
+        OnePoleLowpass belowPresence;
         BiquadLowpass tone;
         DcBlocker dcBlocker;
     };
 
     void updateTone() noexcept;
+    void jumpToHardware(const SoundTarget& target) noexcept;
 
     float sampleRate_;
     PulseSource pulses_;
@@ -99,7 +110,12 @@ private:
     SlewSmoother load_;
     SlewSmoother brightness_;
     SlewSmoother primaryScale_;
-    bool jumpToPrimaryScale_ = true; // the first target after a reset applies at once
+    SlewSmoother frontSilencer_;
+    SlewSmoother rearMuffler_;
+    SlewSmoother exhaustLevel_;
+    SlewSmoother exhaustTone_;
+    SlewSmoother exhaustPresence_;
+    bool jumpToHardware_ = true; // the first exhaust hardware after a reset applies at once
     std::array<Channel, 2> channels_;
     std::size_t samplesUntilToneUpdate_ = 0;
 };

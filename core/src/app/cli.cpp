@@ -41,6 +41,20 @@ double parsePrimaryLength(const std::string& text, const std::string& option) {
     return length_m;
 }
 
+CatalystType parseCatalyst(const std::string& text) {
+    if (const auto catalyst = catalystFromName(text)) {
+        return *catalyst;
+    }
+    throw std::invalid_argument("--catalyst must be stock, sport or none");
+}
+
+RearMufflerType parseRearMuffler(const std::string& text) {
+    if (const auto muffler = rearMufflerFromName(text)) {
+        return *muffler;
+    }
+    throw std::invalid_argument("--rear-muffler must be chamber, absorption or straight");
+}
+
 PulseModel parsePulseModel(const std::string& text) {
     if (text == "classic") {
         return PulseModel::Classic;
@@ -134,6 +148,12 @@ CliParseResult parseCommandLine(const std::vector<std::string>& arguments) {
                 options.primaryLength_m = parsePrimaryLength(reader.value(option), option);
             } else if (option == "--pulses") {
                 options.pulseModel = parsePulseModel(reader.value(option));
+            } else if (option == "--catalyst") {
+                options.exhaustSystem.catalyst = parseCatalyst(reader.value(option));
+            } else if (option == "--front-silencer") {
+                options.exhaustSystem.frontSilencer = true;
+            } else if (option == "--rear-muffler") {
+                options.exhaustSystem.rearMuffler = parseRearMuffler(reader.value(option));
             } else if (option == "--no-audio") {
                 options.audio = false;
             } else if (option == "--rate") {
@@ -157,6 +177,8 @@ std::string usageText() {
            "                                             engine sound of a full-load sweep\n"
            "                        [--pulses classic|gas-dynamics]\n"
            "          both sweeps: [--primary-length <m>] fits another exhaust manifold\n"
+           "                       [--catalyst stock|sport|none] [--front-silencer]\n"
+           "                       [--rear-muffler chamber|absorption|straight]\n"
            "  simcore --sound-blips <file.wav> [--no-overrun-cut] [--overrun-retard <deg>]\n"
            "                        [--overrun-enrichment <fraction>]\n"
            "                                             throttle blips: limiter and overrun\n"

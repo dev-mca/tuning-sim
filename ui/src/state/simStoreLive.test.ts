@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { OPEN_EXHAUST_SYSTEM, STOCK_EXHAUST_SYSTEM } from '../domain/exhaust.ts';
 import { createTuneFile } from '../domain/tuneFile.ts';
 import type {
   ClientMessage,
@@ -520,18 +521,19 @@ describe('changing the engine', () => {
   it('changes the exhaust header and reverts only its length', () => {
     const { source, store } = connected();
     expect(source.sentOfType('getExhaustSettings')).toHaveLength(1);
-    store.setExhaust({ primaryLength_m: 0.9, pulseModel: 'classic' });
+    store.setExhaust({ primaryLength_m: 0.9, pulseModel: 'classic', ...STOCK_EXHAUST_SYSTEM });
     expect(source.sentOfType('setExhaustSettings')).toHaveLength(0); // nothing known yet
 
     const stock = { stockPrimaryLength_m: 0.55, affectsTorque: true };
     source.server({
       type: 'exhaustSettings',
-      payload: { primaryLength_m: 0.55, pulseModel: 'classic', ...stock },
+      payload: { primaryLength_m: 0.55, pulseModel: 'classic', ...STOCK_EXHAUST_SYSTEM, ...stock },
     });
-    store.setExhaust({ primaryLength_m: 0.95, pulseModel: 'gasDynamics' });
+    store.setExhaust({ primaryLength_m: 0.95, pulseModel: 'gasDynamics', ...OPEN_EXHAUST_SYSTEM });
     expect(store.getSnapshot().exhaust).toEqual({
       primaryLength_m: 0.95,
       pulseModel: 'gasDynamics',
+      ...OPEN_EXHAUST_SYSTEM,
       ...stock,
     });
 
@@ -543,6 +545,7 @@ describe('changing the engine', () => {
     expect(source.sentOfType('setExhaustSettings').at(-1)?.payload).toEqual({
       primaryLength_m: 0.55,
       pulseModel: 'gasDynamics',
+      ...STOCK_EXHAUST_SYSTEM,
     });
   });
 });

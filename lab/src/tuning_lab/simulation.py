@@ -17,6 +17,7 @@ from tuning_lab.constants import (
 )
 from tuning_lab.ecu import Ecu, EcuCommand, Tune
 from tuning_lab.engine_definition import EngineDefinition
+from tuning_lab.exhaust_system import ExhaustSystem
 from tuning_lab.intake import (
     manifold_pressure_derivative_pa_s,
     orifice_mass_flow_kg_s,
@@ -120,6 +121,10 @@ class EngineSimulation:
     def set_primary_length_m(self, length_m: float) -> None:
         """Fits another exhaust manifold with this mean primary length (research.md §7.6a)."""
         self._model.primary_length_m = length_m
+
+    def set_exhaust_system(self, system: ExhaustSystem) -> None:
+        """Fits other catalysts and silencers (research.md §2.8a)."""
+        self._model.exhaust_restriction = system.restriction()
 
     def set_launch_switch(self, held: bool) -> None:
         """Launch button held (2-step, research.md §3.4)."""

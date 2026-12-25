@@ -205,10 +205,17 @@ export interface SuperchargerSettings {
 export type PulseModel = 'classic' | 'gasDynamics';
 
 /** Exhaust hardware (iteration 11, research.md §7.5, §7.6a). */
+export type CatalystType = 'stock' | 'sport' | 'none';
+export type RearMufflerType = 'chamber' | 'absorption' | 'straight';
+
 export interface ExhaustSettings {
   /** Mean length of the header primaries. */
   primaryLength_m: number;
   pulseModel: PulseModel;
+  /** Parts behind the header (since iteration 15): back pressure and sound. */
+  catalyst: CatalystType;
+  frontSilencer: boolean;
+  rearMuffler: RearMufflerType;
 }
 
 export interface ExhaustSettingsPayload extends ExhaustSettings {
