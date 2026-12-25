@@ -1,6 +1,7 @@
 #include "domain/engine/engine_model.hpp"
 
 #include "domain/common/constants.hpp"
+#include "domain/ecu/warm_up_control.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -72,6 +73,15 @@ double EngineModel::airMassFlow_kg_s(double speed_rad_s, double manifoldPressure
     return perCycle * std::max(speed_rad_s, 0.0) / kRadiansPerCycle;
 }
 
+double exhaustPortTemperature_K(double gas_K, double wall_K, double flow_kg_s,
+                                double heatLoss_W_per_K) noexcept {
+    if (flow_kg_s <= 0.0) {
+        return wall_K;
+    }
+    const double transferUnits = heatLoss_W_per_K / (flow_kg_s * constants::kCpExhaust_J_kgK);
+    return wall_K + (gas_K - wall_K) * std::exp(-transferUnits);
+}
+
 EngineOutputs EngineModel::evaluate(const OperatingPoint& point) const noexcept {
     const CombustionParameters& combustion = definition_.combustion;
     const double speed = point.speed_rad_s;
@@ -119,8 +129,11 @@ EngineOutputs EngineModel::evaluate(const OperatingPoint& point) const noexcept 
         constants::kAmbientPressure_Pa +
         definition_.exhaustBackpressureCoefficient * exhaustFlow * exhaustFlow +
         point.turbinePressureRise_Pa;
-    const double frictionTorque =
-        meanEffectivePressureToTorque_Nm(definition_.friction.fmep_Pa(speed), displacement_m3_);
+    // §2.10b: cold oil is thick; the factor is exactly 1 for a warm engine.
+    const double coldFriction =
+        1.0 + definition_.thermal.coldFrictionFactor * coldness(point.engineTemperature_K);
+    const double frictionTorque = meanEffectivePressureToTorque_Nm(
+        definition_.friction.fmep_Pa(speed) * coldFriction, displacement_m3_);
     const double pumpingTorque = meanEffectivePressureToTorque_Nm(
         exhaustPressure - point.manifoldPressure_Pa, displacement_m3_);
     // §2.9: T_e = T_i - T_f - T_p - T_aux
@@ -131,11 +144,14 @@ EngineOutputs EngineModel::evaluate(const OperatingPoint& point) const noexcept 
     const double exhaustHeatPerCycle =
         fuelEnergyPerCycle * std::max(0.0, 1.0 - etaIndicated - combustion.coolingFraction);
     const double exhaustMassPerCycle = airPerCycle + fuelPerCycle;
-    const double exhaustTemperature =
+    const double gasTemperature =
         point.manifoldTemperature_K +
         (exhaustMassPerCycle > 0.0
              ? exhaustHeatPerCycle / (exhaustMassPerCycle * constants::kCpExhaust_J_kgK)
              : 0.0);
+    const double exhaustTemperature =
+        exhaustPortTemperature_K(gasTemperature, point.engineTemperature_K, exhaustFlow,
+                                 definition_.thermal.exhaustHeatLoss_W_per_K);
 
     // §2.10a: far behind MBT the combustion is not finished at EVO; that mixture can afterburn
     // in the exhaust and heats the catalyst on top of the exhaust temperature.

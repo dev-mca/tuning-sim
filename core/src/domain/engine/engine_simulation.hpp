@@ -21,6 +21,8 @@ inline constexpr double kDefaultTimeStep_s = 1.0e-3;
 /// Near wide-open throttle the manifold time constant drops below 1 ms; 10 substeps of
 /// 0.1 ms keep explicit Euler stable. Must match lab simulation.py for the golden file.
 inline constexpr int kManifoldSubsteps = 10;
+/// Speed at which the starter lets go; above the stall speed of the drivetrain.
+inline constexpr double kStarterSpeed_rpm = 450.0;
 inline constexpr double kMinManifoldPressure_Pa = 1.0e3;
 
 struct SimulationState {
@@ -36,6 +38,7 @@ struct SimulationState {
     double knockIndex;                     // 0 = no knock (research.md §4.3)
     std::optional<ChargingState> charging; // turbocharger; empty = none
     std::optional<SuperchargerState> supercharger;
+    double engineTemperature_K = constants::kWarmEngineTemperature_K; // coolant (§2.10b)
 };
 
 class EngineSimulation {
@@ -59,6 +62,9 @@ public:
     /// Clutch locking or the starter set the crank speed directly.
     void setSpeed_rad_s(double speed_rad_s) noexcept { speed_rad_s_ = std::max(0.0, speed_rad_s); }
 
+    /// The starter turns the engine: cold (everything at ambient) or at running temperature.
+    void restart(bool cold) noexcept;
+
     [[nodiscard]] double timeStep_s() const noexcept { return timeStep_s_; }
     [[nodiscard]] double speed_rad_s() const noexcept { return speed_rad_s_; }
     [[nodiscard]] const EngineDefinition& definition() const noexcept { return definition_; }
@@ -71,7 +77,8 @@ public:
     [[nodiscard]] Supercharger* supercharger() noexcept { return supercharger_; }
 
 private:
-    void integrateManifold(double throttle, double dt) noexcept;
+    void integrateManifold(double throttle, double idleAir, double dt) noexcept;
+    void updateEngineTemperature(const EngineOutputs& outputs, double dt) noexcept;
     void updateCatalyst(const EngineOutputs& outputs, double dt) noexcept;
 
     EngineDefinition definition_;
@@ -83,6 +90,7 @@ private:
     double manifoldPressure_Pa_;
     double manifoldTemperature_K_;
     double catalystTemperature_K_;
+    double engineTemperature_K_ = constants::kWarmEngineTemperature_K;
     std::unique_ptr<Charger> charger_; // null = naturally aspirated
     // The same object by its real type (null if it is another one), for state and settings.
     const Turbocharger* turbocharger_ = nullptr;

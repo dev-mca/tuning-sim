@@ -188,6 +188,15 @@ void SimulationService::handle(const IncomingCommand& incoming) {
                                                       std::to_string(command.gear) + " now"});
                        }
                    },
+                   [&](const StartEngine& command) {
+                       if (sweep_ || roller_) {
+                           reply(incoming, ErrorReply{"cannot start the engine during a dyno run"});
+                           return;
+                       }
+                       car_.drivetrain().setNeutral();
+                       car_.engine().restart(command.cold);
+                       reply(incoming, Ack{});
+                   },
                    [&](const SetBrake& command) {
                        car_.drivetrain().setBrake(command.value);
                        reply(incoming, Ack{});
@@ -393,6 +402,9 @@ void SimulationService::publish(const SimulationState& state, const DrivetrainSt
     snapshot.clutchLocked = drivetrain.clutchState == ClutchState::Locked;
     snapshot.shifting = drivetrain.shifting;
     snapshot.brake = drivetrain.brake;
+    snapshot.coolantTemperature_K = state.engineTemperature_K;
+    snapshot.idleTarget_rad_s = state.command.idleTarget_rad_s;
+    snapshot.catalystHeating = state.command.catalystHeating;
     publisher_.publishState(snapshot);
 }
 

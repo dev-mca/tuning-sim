@@ -15,6 +15,7 @@
 #include "domain/common/constants.hpp"
 #include "domain/common/units.hpp"
 #include "domain/ecu/table.hpp"
+#include "domain/ecu/warm_up_control.hpp"
 #include "domain/engine/engine_definition.hpp"
 
 #include <optional>
@@ -126,12 +127,15 @@ struct EcuCommand {
     double boostTarget_Pa = constants::kAmbientPressure_Pa;
     double wastegateDuty = 0.0;
     double knockRetard_deg = 0.0; // ignition currently taken back by the knock control
+    double idleAir = 0.0;         // idle air valve 0..1, only after a cold start (§3.6)
+    double idleTarget_rad_s = 0.0;
+    bool catalystHeating = false; // raised idle and late ignition until the catalyst converts
 };
 
 class Ecu {
 public:
     Ecu(Tune tune, double displacement_m3, double revLimit_rad_s, double revLimitHysteresis_rad_s,
-        OverrunCutParameters overrunCut, double timeStep_s);
+        OverrunCutParameters overrunCut, WarmUpControl warmUp, double timeStep_s);
 
     /// `throttle` (0..1) decides whether the driver lifted off (overrun fuel cut).
     [[nodiscard]] EcuCommand update(double speed_rad_s, double manifoldPressure_Pa,
@@ -139,6 +143,13 @@ public:
                                     double boostPressure_Pa) noexcept;
     /// Knock sensor: steps the ignition back per event, then creeps forward again (§3.3).
     void observeKnock(double knockIndex) noexcept;
+    /// Coolant sensor and the catalyst temperature (modelled in a real ECU).
+    void observeTemperatures(double engine_K, double catalyst_K) noexcept {
+        engineTemperature_K_ = engine_K;
+        catalystTemperature_K_ = catalyst_K;
+    }
+    /// The driver starts the engine; a cold one gets the warm-up control (research.md §3.6).
+    void restart(bool cold) noexcept { warmUp_.restart(cold); }
 
     /// The driver's launch button (later: clutch pedal while standing, iteration 10).
     void setLaunchSwitch(bool held) noexcept { launchSwitch_ = held; }
@@ -166,6 +177,9 @@ private:
     double revResume_rad_s_;
     double revLimitHysteresis_rad_s_;
     OverrunCutParameters overrun_;
+    WarmUpControl warmUp_;
+    double engineTemperature_K_ = constants::kWarmEngineTemperature_K;
+    double catalystTemperature_K_ = constants::kWarmEngineTemperature_K;
     bool limiterCut_ = false;
     bool inOverrun_ = false;
     bool launchSwitch_ = false;

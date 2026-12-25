@@ -45,6 +45,7 @@ add_library(simcore_lib STATIC
   src/app/engine_host.cpp
   src/domain/ecu/table.cpp
   src/domain/ecu/ecu.cpp
+  src/domain/ecu/warm_up_control.cpp
   src/domain/boost/supercharger.cpp
   src/domain/engine/exhaust_settings.cpp
   src/domain/boost/turbocharger.cpp

@@ -17,6 +17,8 @@ inline constexpr double kLowerHeatingValueGasoline_J_kg = 43.0e6;
 inline constexpr double kAmbientPressure_Pa = 101'325.0;
 inline constexpr double kAmbientTemperature_K =
     298.15; // 25 degC, also the manifold without charging
+/// Coolant temperature the thermostat holds (90 degC); all base maps are made for it.
+inline constexpr double kWarmEngineTemperature_K = 363.15;
 /// Standard acceleration of gravity (rolling resistance, research.md §8.2).
 inline constexpr double kStandardGravity_m_s2 = 9.80665;
 /// One four-stroke cycle = two revolutions = 4 pi rad (research.md §1.1).

@@ -301,6 +301,38 @@ TEST_CASE("launch control (2-step) matches the Python golden file (research.md �
     CHECK(row == golden.rows.size());
 }
 
+TEST_CASE("cold start matches the Python golden file (research.md §3.6)") {
+    const Csv golden = readCsv(test::sharedDir() + "/golden/i6_30_na_cold_start.csv");
+    const std::vector<std::string> columns = {
+        "time_s",        "speed_rpm",        "idleTarget_rpm",  "map_kPa",
+        "idleAir",       "ignition_degBTDC", "catalystHeating", "egt_degC",
+        "catalyst_degC", "coolant_degC",     "engineTorque_Nm"};
+    REQUIRE(golden.header == columns);
+    // Same scenario as COLD_START_* in lab/src/tuning_lab/golden.py.
+    EngineSimulation simulation(test::referenceEngine().definition);
+    simulation.restart(true);
+    constexpr int kSteps = 20000;
+    constexpr int kSampleSteps = 100;
+    std::size_t row = 0;
+    for (int step = 0; step < kSteps; ++step) {
+        const double time_s = step * simulation.timeStep_s();
+        const SimulationState s = simulation.step(time_s >= 17.0 && time_s < 17.5 ? 0.5 : 0.0, 0.0);
+        if ((step + 1) % kSampleSteps != 0) {
+            continue;
+        }
+        checkRow(golden, row, columns,
+                 {s.time_s, units::radSToRpm(s.speed_rad_s),
+                  units::radSToRpm(s.command.idleTarget_rad_s),
+                  units::paToKpa(s.manifoldPressure_Pa), s.command.idleAir, s.command.ignition_deg,
+                  s.command.catalystHeating ? 1.0 : 0.0,
+                  units::kelvinToCelsius(s.engine.exhaustTemperature_K),
+                  units::kelvinToCelsius(s.catalystTemperature_K),
+                  units::kelvinToCelsius(s.engineTemperature_K), s.engine.brakeTorque_Nm});
+        ++row;
+    }
+    CHECK(row == golden.rows.size());
+}
+
 TEST_CASE("roller dyno run in 4th gear matches the Python golden file (research.md §8.4)") {
     const Csv golden = readCsv(test::sharedDir() + "/golden/i6_30_na_roller.csv");
     const std::vector<std::string> columns = {

@@ -10,10 +10,10 @@
 namespace simcore {
 
 Ecu::Ecu(Tune tune, double displacement_m3, double revLimit_rad_s, double revLimitHysteresis_rad_s,
-         OverrunCutParameters overrunCut, double timeStep_s)
+         OverrunCutParameters overrunCut, WarmUpControl warmUp, double timeStep_s)
     : tune_(std::move(tune)), displacement_m3_(displacement_m3), revLimit_rad_s_(revLimit_rad_s),
       revResume_rad_s_(revLimit_rad_s - revLimitHysteresis_rad_s),
-      revLimitHysteresis_rad_s_(revLimitHysteresis_rad_s), overrun_(overrunCut),
+      revLimitHysteresis_rad_s_(revLimitHysteresis_rad_s), overrun_(overrunCut), warmUp_(warmUp),
       timeStep_s_(timeStep_s) {}
 
 std::string validateOverrunSettings(const OverrunSettings& settings) {
@@ -109,6 +109,9 @@ EcuCommand Ecu::update(double speed_rad_s, double manifoldPressure_Pa, double in
                        double throttle, double boostPressure_Pa) noexcept {
     updateRevLimiter(speed_rad_s);
     updateOverrun(speed_rad_s, throttle);
+    const bool throttleClosed = throttle <= overrun_.closedThrottle;
+    warmUp_.update(speed_rad_s, throttleClosed, engineTemperature_K_, catalystTemperature_K_,
+                   timeStep_s_);
     const bool launchActive = updateLaunch(speed_rad_s, throttle);
     // Flat shift: keep the throttle open during an upshift, the spark cut keeps the engine from
     // flaring up while the clutch is open (research.md §3.4).
@@ -125,9 +128,22 @@ EcuCommand Ecu::update(double speed_rad_s, double manifoldPressure_Pa, double in
     ignition_deg = ignition_deg - knockRetard_deg_;
     const bool overboost = boostPressure_Pa > tune_.boost.overboostCut_Pa;
     if (limiterCut_ || overboost || (inOverrun_ && overrun.fuelCut)) {
-        return {0.0,   ignition_deg, lambdaTarget,    true,       false,           false,
-                false, false,        boost.target_Pa, boost.duty, knockRetard_deg_};
+        return {0.0,
+                ignition_deg,
+                lambdaTarget,
+                true,
+                false,
+                false,
+                false,
+                false,
+                boost.target_Pa,
+                boost.duty,
+                knockRetard_deg_,
+                warmUp_.idleAir(),
+                warmUp_.idleTarget_rad_s(),
+                warmUp_.catalystHeating()};
     }
+    ignition_deg = ignition_deg - warmUp_.ignitionRetard_deg(throttleClosed);
     if (inOverrun_) {
         ignition_deg = ignition_deg - overrun.retard_deg;
     }
@@ -152,7 +168,10 @@ EcuCommand Ecu::update(double speed_rad_s, double manifoldPressure_Pa, double in
             flatShiftActive,
             boost.target_Pa,
             boost.duty,
-            knockRetard_deg_};
+            knockRetard_deg_,
+            warmUp_.idleAir(),
+            warmUp_.idleTarget_rad_s(),
+            warmUp_.catalystHeating()};
 }
 
 bool Ecu::updateLaunch(double speed_rad_s, double throttle) noexcept {
@@ -182,7 +201,9 @@ void Ecu::updateOverrun(double speed_rad_s, double throttle) noexcept {
     const bool closed = throttle <= overrun_.closedThrottle;
     if (!closed || speed_rad_s < overrun_.exit_rad_s) {
         inOverrun_ = false;
-    } else if (speed_rad_s > overrun_.enter_rad_s) {
+    } else if (speed_rad_s > overrun_.enter_rad_s && !warmUp_.catalystHeating()) {
+        // Cold air would cool the catalyst down again, and the raised idle is close to the
+        // threshold: no overrun mode while the catalyst is heated (§3.6).
         inOverrun_ = true;
     }
 }
