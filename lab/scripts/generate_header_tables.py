@@ -7,6 +7,7 @@ Run from lab/ after generate_presets.py:  .venv/bin/python scripts/generate_head
 """
 
 import json
+import sys
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 
@@ -14,8 +15,6 @@ from tuning_lab.paths import SHARED_DIR, engine_path
 from tuning_lab.table import write_table_json
 from tuning_lab.zero_d.header_tuning import HeaderTuning, header_gain
 
-RPM_BINS = [800, 1100, 1400, 1800, 2200, 2600, 3000, 3500, 4000, 4500, 5000, 5500, 6000,
-            6500, 7000, 7500]  # fmt: skip
 LENGTH_BINS_M = [0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95, 1.05, 1.15, 1.25]
 PERCENT = 100.0
 WORKERS = 6
@@ -31,9 +30,11 @@ def engine_ids() -> list[str]:
 
 def write_header_table(engine_id: str, pool: ProcessPoolExecutor) -> None:
     tuning = HeaderTuning.for_engine(engine_path(engine_id))
-    points = [(rpm, length) for length in LENGTH_BINS_M for rpm in RPM_BINS]
+    ve_path = SHARED_DIR / "tables" / engine_id / "ve.json"
+    rpm_bins = json.loads(ve_path.read_text(encoding="utf-8"))["xAxis"]["bins"]
+    points = [(rpm, length) for length in LENGTH_BINS_M for rpm in rpm_bins]
     gains = list(pool.map(partial(header_gain, tuning), points, chunksize=4))
-    columns = len(RPM_BINS)
+    columns = len(rpm_bins)
     rows = [
         [round(PERCENT * gain, 2) for gain in gains[start : start + columns]]
         for start in range(0, len(gains), columns)
@@ -46,7 +47,7 @@ def write_header_table(engine_id: str, pool: ProcessPoolExecutor) -> None:
             "name": "Air mass gain from the primary pipe waves",
             "_generated": "lab/scripts/generate_header_tables.py (edit there)",
             "unit": "%",
-            "xAxis": {"name": "rpm", "unit": "1/min", "bins": RPM_BINS},
+            "xAxis": {"name": "rpm", "unit": "1/min", "bins": rpm_bins},
             "yAxis": {"name": "primaryLength", "unit": "m", "bins": LENGTH_BINS_M},
             "min": 0,
             "max": 150,
@@ -57,8 +58,10 @@ def write_header_table(engine_id: str, pool: ProcessPoolExecutor) -> None:
 
 
 def main() -> None:
+    """All engines, or only those given on the command line."""
+    selected = sys.argv[1:] or engine_ids()
     with ProcessPoolExecutor(WORKERS) as pool:
-        for engine_id in engine_ids():
+        for engine_id in selected:
             write_header_table(engine_id, pool)
 
 

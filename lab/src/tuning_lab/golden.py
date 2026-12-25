@@ -48,7 +48,7 @@ I6_30_NA_SWEEP = GoldenSweepSpec(
     sample_step_rpm=100.0,
 )
 
-CHARGED_SWEEPS = tuple(
+PRESET_SWEEPS = tuple(
     replace(I6_30_NA_SWEEP, engine_id=engine_id, speed_to_rpm=speed_to_rpm)
     for engine_id, speed_to_rpm in (
         ("i6_30_turbo", 6900.0),
@@ -56,9 +56,13 @@ CHARGED_SWEEPS = tuple(
         ("i6_30_roots", 6900.0),
         ("i6_30_centrifugal", 6900.0),
         ("v8_62_supercharged", 6400.0),
+        ("i4_20_na", 6900.0),
+        ("v8_50_crossplane_na", 6900.0),
+        ("v8_50_flatplane_na", 8100.0),
+        ("boxer4_20_turbo", 6900.0),
     )
 )
-"""Full-load sweeps of the charged presets, below their rev limits."""
+"""Full-load sweeps of the other presets, below their rev limits."""
 
 LONG_HEADER_SWEEP = replace(I6_30_NA_SWEEP, primary_length_m=0.95)
 """Long primaries with the stock tune: the ECU does not know about the extra air."""
@@ -617,7 +621,7 @@ def main() -> None:
     print(f"wrote {write_launch_golden()}")
     print(f"wrote {write_text_golden(ROLLER_FILE_NAME, render_roller_csv())}")
     print(f"wrote {write_text_golden(DRIVE_FILE_NAME, render_drive_csv())}")
-    for spec in (*CHARGED_SWEEPS, LONG_HEADER_SWEEP):
+    for spec in (*PRESET_SWEEPS, LONG_HEADER_SWEEP):
         print(f"wrote {write_golden(spec)}")
     print(f"wrote {write_text_golden(BOOST_FILE_NAME, render_boost_csv())}")
     print(f"wrote {write_text_golden(SUPERCHARGER_FILE_NAME, render_supercharger_csv())}")

@@ -484,7 +484,170 @@ V8_SUPERCHARGED = Preset(
     }),
 )  # fmt: skip
 
-PRESETS = [I6_TURBO, I4_TURBO, I6_ROOTS, I6_CENTRIFUGAL, V8_SUPERCHARGED]
+I4_NA = Preset(
+    id="i4_20_na",
+    ve_curve=([800, 1500, 2500, 3500, 4500, 5500, 6500, 7500],
+              [0.76, 0.84, 0.91, 0.95, 0.99, 0.98, 0.93, 0.83]),
+    mbt_curve=([800, 1500, 2500, 3500, 4500, 5500, 6500, 7500],
+               [13.0, 19.0, 25.0, 28.0, 30.0, 32.0, 33.0, 34.0]),
+    overrides={
+        "name": "2.0 l inline four, naturally aspirated",
+        "_assumption": "Ordinary 2.0 l four with square bore and stroke, about 115 kW "
+        "(research.md §10); estimates, not a production engine.",
+        "cylinders": 4,
+        "bore_m": 0.086,
+        "stroke_m": 0.086,
+        "conrodLength_m": 0.139,
+        "_assumption_conrodLength": "Rod/stroke ratio 1.6, typical for a 2.0 l four.",
+        "compressionRatio": 10.5,
+        "firingOrder": [1, 3, 4, 2],
+        "firingAngles_deg": [0, 540, 180, 360],
+        "idle_rpm": 800,
+        "inertia_kg_m2": 0.14,
+        "accessoryTorque_Nm": 5.0,
+        "intake": {"manifoldVolume_m3": 0.0025, "throttleDiameter_m": 0.058,
+                   "throttleLeakArea_m2": 1.3e-5},
+        "exhaust": {
+            "backpressureCoefficient_Pa_s2_per_kg2": 800000.0,
+            "manifold": "4-into-1",
+            "primaryLength_m": [0.52, 0.47, 0.47, 0.52],
+            "primaryDiameter_m": 0.038,
+            "collectorGroups": [[1, 2, 3, 4]],
+            "collectorLength_m": 0.7,
+            "collectorDiameter_m": 0.050,
+            "tailpipeLength_m": 2.2,
+            "tailpipeDiameter_m": 0.055,
+        },
+        "drivetrain": {
+            "_assumption": "Light compact car, short final drive (research.md §8).",
+            "gearRatios": [3.63, 2.05, 1.46, 1.13, 0.92, 0.77],
+            "finalDriveRatio": 4.10,
+            "vehicleMass_kg": 1200.0,
+            "wheelInertia_kg_m2": 3.5,
+            "clutchMaxTorque_Nm": 350.0,
+        },
+    },
+)  # fmt: skip
+
+V8_50 = {
+    "bore_m": 0.0922,
+    "stroke_m": 0.0927,
+    "conrodLength_m": 0.151,
+    "_assumption_conrodLength": "Rod/stroke ratio 1.63, typical for a modern 5.0 l V8.",
+    "compressionRatio": 11.0,
+    "intake": {
+        "manifoldVolume_m3": 0.0060,
+        "throttleDiameter_m": 0.080,
+        "throttleLeakArea_m2": 3.0e-5,
+    },
+}
+V8_50_VALVES = {
+    "_assumption": "Four-valve head: intake 38 %, exhaust 33 % of the bore (research.md §7.4).",
+    "intake": {"count": 2, "diameter_m": 0.036, "maxLift_m": 0.0110, "dischargeCoefficient": 0.65},
+    "exhaust": {"count": 2, "diameter_m": 0.031, "maxLift_m": 0.0105, "dischargeCoefficient": 0.65},
+}
+
+V8_CROSSPLANE_NA = Preset(
+    id="v8_50_crossplane_na",
+    ve_curve=([800, 1500, 2500, 3500, 4500, 5500, 6500, 7500],
+              [0.76, 0.84, 0.92, 0.97, 1.01, 1.00, 0.95, 0.84]),
+    mbt_curve=([800, 1500, 2500, 3500, 4500, 5500, 6500, 7500],
+               [12.0, 18.0, 23.0, 26.0, 28.0, 30.0, 31.0, 32.0]),
+    overrides=merge(V8_CROSSPLANE, V8_50 | {
+        "name": "5.0 l crossplane V8, naturally aspirated",
+        "_assumption": "Modern four-valve muscle car V8, about 300 kW (research.md §10); "
+        "estimates, not a production engine.",
+        "revLimit_rpm": 7000,
+    }) | {"valves": V8_50_VALVES},
+)  # fmt: skip
+
+HIGH_REV_RPM_BINS = [800, 1200, 1600, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000,
+                     6500, 7000, 7750, 8500]  # fmt: skip
+
+V8_FLATPLANE_NA = Preset(
+    id="v8_50_flatplane_na",
+    rpm_bins=HIGH_REV_RPM_BINS,
+    ve_curve=([800, 1500, 2500, 3500, 4500, 5500, 6500, 7500, 8500],
+              [0.70, 0.79, 0.88, 0.94, 0.99, 1.03, 1.05, 1.03, 0.94]),
+    mbt_curve=([800, 1500, 2500, 3500, 4500, 5500, 6500, 7500, 8500],
+               [12.0, 18.0, 23.0, 26.0, 28.0, 30.0, 31.0, 32.0, 33.0]),
+    overrides=merge(V8_CROSSPLANE, V8_50 | {
+        "name": "5.0 l flatplane V8, naturally aspirated",
+        "_assumption": "High-revving sports car V8 with a flat crank, about 360 kW "
+        "(research.md §10); estimates, not a production engine.",
+        "bore_m": 0.0940,
+        "stroke_m": 0.0897,
+        "firingOrder": [1, 8, 5, 4, 7, 2, 3, 6],
+        "firingAngles_deg": [0, 450, 540, 270, 180, 630, 360, 90],
+        "_firingAngles": "Flat crank: the banks alternate, so each bank fires evenly every "
+        "180 deg like an inline four. That is the scream instead of the burble (§1.3).",
+        "revLimit_rpm": 8200,
+        "inertia_kg_m2": 0.20,
+        "exhaust": {
+            "backpressureCoefficient_Pa_s2_per_kg2": 60000.0,
+            "primaryLength_m": [0.50, 0.50, 0.47, 0.47, 0.47, 0.47, 0.50, 0.50],
+            "primaryDiameter_m": 0.045,
+            "collectorLength_m": 2.2,
+        },
+        "drivetrain": {
+            "_assumption": "Light mid-engine sports car, short ratios for high revs.",
+            "gearRatios": [3.08, 2.19, 1.63, 1.29, 1.03, 0.84],
+            "finalDriveRatio": 4.44,
+            "vehicleMass_kg": 1500.0,
+            "clutchMaxTorque_Nm": 1000.0,
+        },
+    }) | {"valves": V8_50_VALVES},
+)  # fmt: skip
+
+BOXER4_TURBO = Preset(
+    id="boxer4_20_turbo",
+    charged=True,
+    full_load_lambda=0.80,
+    ve_curve=([800, 1500, 2500, 3500, 4500, 5500, 6500, 7500],
+              [0.80, 0.87, 0.94, 0.98, 0.98, 0.96, 0.91, 0.80]),
+    mbt_curve=I4_TURBO.mbt_curve,
+    boost_target_kpa=([800, 2000, 4500, 5500, 7000], [160, 190, 190, 185, 170]),
+    overrides=merge(I4_TURBO.overrides, {
+        "name": "2.0 l flat four, turbo, unequal headers",
+        "_assumption": "Rally-style boxer: short stroke, one turbo and headers of very different "
+        "length (research.md §1.3, §10); estimates, not a production engine.",
+        "layout": "boxer",
+        "bankAngle_deg": 180,
+        "bore_m": 0.092,
+        "stroke_m": 0.075,
+        "conrodLength_m": 0.1305,
+        "_assumption_conrodLength": "Rod/stroke ratio 1.74, typical for a short-stroke boxer.",
+        "compressionRatio": 9.0,
+        "firingOrder": [1, 3, 2, 4],
+        "firingAngles_deg": [0, 360, 180, 540],
+        "_firingAngles": "Fires evenly every 180 deg like an inline four. The rumble comes only "
+        "from the unequal header lengths (§1.3).",
+        "revLimit_rpm": 7000,
+        "exhaust": {
+            "manifold": "4-into-1, unequal length",
+            "primaryLength_m": [0.35, 0.95, 0.45, 1.05],
+            "_assumption_pipes": "The pipes of cylinders 2 and 4 cross under the engine to the "
+            "turbo on the other side, so their pulses arrive later.",
+        },
+        "drivetrain": {
+            "_assumption": "All-wheel-drive saloon: heavier, a bit more loss (research.md §8).",
+            "gearRatios": [3.64, 2.24, 1.52, 1.14, 0.97, 0.76],
+            "finalDriveRatio": 3.90,
+            "efficiency": 0.87,
+            "vehicleMass_kg": 1480.0,
+        },
+    }),
+)  # fmt: skip
+
+PRESETS = [I6_TURBO, I4_TURBO, I6_ROOTS, I6_CENTRIFUGAL, V8_SUPERCHARGED, I4_NA,
+           V8_CROSSPLANE_NA, V8_FLATPLANE_NA, BOXER4_TURBO]  # fmt: skip
+
+
+NEUTRAL_HEADER_GAIN = table(
+    "headerGain", "Placeholder, run generate_header_tables.py", "%", ("rpm", "1/min", [800, 7500]),
+    ("primaryLength", "m", [0.25, 1.25]), (0, 150), lambda _rpm, _length: 100.0,
+)  # fmt: skip
+"""Lets a new engine load before its real table is computed (which needs the loaded engine)."""
 
 
 def write_preset(preset: Preset, base: dict[str, Any]) -> None:
@@ -507,6 +670,9 @@ def write_preset(preset: Preset, base: dict[str, Any]) -> None:
     print(f"wrote {path}")
     for data in build_tables(preset, definition):
         write_table_json(SHARED_DIR / "tables" / preset.id / f"{data['id']}.json", data)
+    header_path = SHARED_DIR / "tables" / preset.id / "headerGain.json"
+    if "headerGain" in table_ids and not header_path.exists():
+        write_table_json(header_path, NEUTRAL_HEADER_GAIN)
 
 
 def main() -> None:

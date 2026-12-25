@@ -9,7 +9,6 @@ import pytest
 from tuning_lab.golden import (
     BOOST_COLUMNS,
     BOOST_FILE_NAME,
-    CHARGED_SWEEPS,
     COLUMNS,
     DRIVE_COLUMNS,
     DRIVE_FILE_NAME,
@@ -19,6 +18,7 @@ from tuning_lab.golden import (
     LONG_HEADER_SWEEP,
     OVERRUN_COLUMNS,
     OVERRUN_FILE_NAME,
+    PRESET_SWEEPS,
     ROLLER_COLUMNS,
     ROLLER_FILE_NAME,
     SUPERCHARGER_COLUMNS,
@@ -104,7 +104,7 @@ def test_scenario_golden_files_are_up_to_date(
 
 
 @pytest.mark.parametrize(
-    "spec", [*CHARGED_SWEEPS, LONG_HEADER_SWEEP], ids=lambda spec: spec.file_name
+    "spec", [*PRESET_SWEEPS, LONG_HEADER_SWEEP], ids=lambda spec: spec.file_name
 )
 def test_sweep_golden_files_are_up_to_date(spec: GoldenSweepSpec) -> None:
     header, rows = parse((GOLDEN_DIR / spec.file_name).read_text(encoding="utf-8"))
