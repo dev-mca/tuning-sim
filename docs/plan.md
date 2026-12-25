@@ -244,6 +244,7 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 | 13 | 3D-Kennfeld, 3D-Auto, .msq-Import, Presets | P4 | three.js | ✅ |
 | 14 | Kaltstart, Motortemperatur | – | ECU-Funktion | ✅ |
 | 15 | Abgassystem | – | Akustische Filter | ✅ |
+| 16 | Feinschliff: Neustart, Flat-Shift-Knaller | – | Überwachung (Supervisor) | ✅ |
 
 ### Iteration 0 – Repo-Bootstrap
 **Ziel:** Repo mit Struktur und Dokumenten existiert lokal und auf GitHub, CLion kann das Root öffnen.
@@ -382,6 +383,9 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 **Abnahme:** Jede Kombination klingt hörbar anders, offen ist lauter als Serie, Kammertopf leiser; Leistung ändert sich plausibel; Serie bleibt bitgleich.
 **Umgesetzt (2026-12-25):** ADR 0021, research.md §2.8a, §6.4a. Turbomotor offen: 250 → 253 kW und früherer Ladedruck; Sauger nur wenige kW. Pegel im Mittel: Kammertopf ca. −6 dB, Vorschalldämpfer −3 bis −4 dB, offen ca. +6 dB und über 10 % heller. Neues Golden File `i6_30_turbo_open_exhaust_sweep.csv`.
 
+### Iteration 16 – Feinschliff (aus dem Backlog)
+**Umgesetzt (2026-12-25):** Die Desktop-App startet simcore nach einem Absturz neu (ADR 0009, Nachtrag). Knaller beim Flat Shift sind deutlich hörbar (Spitze typisch ~0,55 statt ~0,1), weil dort die ganze Ladung unverbrannt in den Auspuff gelangt.
+
 ---
 
 ## 9. Risiken und Gegenmassnahmen
@@ -413,10 +417,9 @@ Status: ⬜ offen · 🟨 in Arbeit · ✅ fertig. Claude aktualisiert die Spalt
 - Achsen-Rundung nach Rolle statt nach Einheit (`table_units::axisFromSi`, Aufruf in `protocol.cpp`)
 - 3D-Ansicht: gleiche Tabellenauswahl wie der Editor (Auswahl aus `TablePanel` heben), Bearbeiten in 3D, Panel nur auf Knopfdruck
 - .msq: mit echter TunerStudio-Datei prüfen (Zeilenreihenfolge), stoich aus der Datei statt 14,7
-- Tauri: AppImage, Lizenzliste per `cargo about`, simcore nach einem Absturz neu starten
+- Tauri: AppImage, Lizenzliste per `cargo about`
 - 0D: Woschni-Verbrennungsterm, Brenndauer-Tabelle; Schwingrohr auf der Ansaugseite
 - Krümmerlänge: Wirkung auf die Ausschiebearbeit (heute nur auf die Luftmasse)
-- Flat Shift: Knaller in der Schaltpause sind leise (Spitzen ~0,1 gegenüber ~0,4 beim 2-Step), Nachverbrennungsstärke für kurze Zündunterbrechungen nachstimmen
 - Rollenlauf im 4. Gang dauert in Echtzeit ~37 s; optional ein Trägheits-Prüfstand ohne Fahrwiderstand (schneller) oder ein «Zeitraffer»
 - Fake-Quelle: Antrieb nur angedeutet (kein Kupplungsschlupf, Rollenlauf = Motorkurve × η)
 - Fahrzeugdaten in eine eigene Datei `shared/vehicles/` auslagern, wenn es mehrere Autos gibt
