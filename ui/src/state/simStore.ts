@@ -1,4 +1,5 @@
 import { superchargerName } from '../domain/charging.ts';
+import { STOCK_EXHAUST_SYSTEM } from '../domain/exhaust.ts';
 import { EditHistory, type EditStep } from '../domain/editHistory.ts';
 import { applyCells, readCells } from '../domain/tableEdit.ts';
 import {
@@ -377,6 +378,9 @@ export class SimStore {
             exhaust: {
               primaryLength_m: exhaust.primaryLength_m,
               pulseModel: exhaust.pulseModel,
+              catalyst: exhaust.catalyst,
+              frontSilencer: exhaust.frontSilencer,
+              rearMuffler: exhaust.rearMuffler,
             },
           }),
     });
@@ -410,7 +414,7 @@ export class SimStore {
       this.setSupercharger(tune.supercharger);
     }
     if (tune.exhaust !== undefined) {
-      this.setExhaust(tune.exhaust);
+      this.setExhaust({ ...STOCK_EXHAUST_SYSTEM, ...tune.exhaust });
     }
     return changes.reduce((sum, change) => sum + change.cells.length, 0);
   }
@@ -445,6 +449,7 @@ export class SimStore {
       this.setExhaust({
         primaryLength_m: this.snapshot.exhaust.stockPrimaryLength_m,
         pulseModel: this.snapshot.exhaust.pulseModel, // a matter of taste, not of the tune
+        ...STOCK_EXHAUST_SYSTEM,
       });
     }
   }

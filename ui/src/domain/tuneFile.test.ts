@@ -238,6 +238,13 @@ describe('exhaust header in tune files', () => {
     const exhaust = { primaryLength_m: 0.95, pulseModel: 'gasDynamics' } as const;
     const tune = createTuneFile('i6', [], new Date(0), { exhaust });
     expect(parseTuneFile(JSON.stringify(tune)).exhaust).toEqual(exhaust);
+    const withParts = {
+      ...tune,
+      exhaust: { ...exhaust, catalyst: 'none', rearMuffler: 'straight' },
+    };
+    expect(parseTuneFile(JSON.stringify(withParts)).exhaust).toEqual(withParts.exhaust);
+    const wood = { ...tune, exhaust: { ...exhaust, catalyst: 'wood' } };
+    expect(() => parseTuneFile(JSON.stringify(wood))).toThrow(TuneFileError);
     const broken = { ...tune, exhaust: { primaryLength_m: 0.95, pulseModel: 'magic' } };
     expect(() => parseTuneFile(JSON.stringify(broken))).toThrow(/exhaust settings/);
   });

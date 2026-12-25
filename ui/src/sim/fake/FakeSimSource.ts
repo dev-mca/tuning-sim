@@ -1,4 +1,5 @@
 import { applyCells } from '../../domain/tableEdit.ts';
+import { STOCK_EXHAUST_SYSTEM } from '../../domain/exhaust.ts';
 import {
   type BoostSettings,
   type CellValue,
@@ -99,6 +100,7 @@ export class FakeSimSource implements SimSource {
     primaryLength_m: 0.55,
     stockPrimaryLength_m: 0.55,
     pulseModel: 'classic',
+    ...STOCK_EXHAUST_SYSTEM,
     affectsTorque: false,
   };
 

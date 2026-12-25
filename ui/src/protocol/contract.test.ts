@@ -221,6 +221,9 @@ const SERVER_SAMPLES: Sample<ServerMessage> = {
     payload: {
       primaryLength_m: 0.55,
       pulseModel: 'classic',
+      catalyst: 'stock',
+      frontSilencer: false,
+      rearMuffler: 'absorption',
       stockPrimaryLength_m: 0.55,
       affectsTorque: true,
     },
@@ -285,7 +288,13 @@ const CLIENT_SAMPLES: Sample<ClientMessage> = {
     v: 1,
     type: 'setExhaustSettings',
     id: '24',
-    payload: { primaryLength_m: 0.95, pulseModel: 'gasDynamics' },
+    payload: {
+      primaryLength_m: 0.95,
+      pulseModel: 'gasDynamics',
+      catalyst: 'sport',
+      frontSilencer: true,
+      rearMuffler: 'straight',
+    },
   },
   loadEngine: { v: 1, type: 'loadEngine', id: '20', payload: { id: 'i6_30_turbo' } },
 };
