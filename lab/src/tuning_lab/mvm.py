@@ -135,6 +135,8 @@ class EngineModel:
         self._displacement_m3 = definition.displacement_m3
         self.primary_length_m = definition.primary_length_m
         """Mean length of the fitted exhaust primaries."""
+        self.exhaust_restriction = 1.0
+        """Back pressure of the fitted exhaust system relative to the reference (§2.8a)."""
 
     @property
     def definition(self) -> EngineDefinition:
@@ -224,7 +226,10 @@ class EngineModel:
         exhaust_flow = air_flow + fuel_flow
         exhaust_pressure = (
             AMBIENT_PRESSURE_PA
-            + definition.exhaust_backpressure_coefficient * exhaust_flow * exhaust_flow
+            + definition.exhaust_backpressure_coefficient
+            * self.exhaust_restriction
+            * exhaust_flow
+            * exhaust_flow
             + point.turbine_pressure_rise_pa
         )
         # §2.10b: cold oil is thick; the factor is exactly 1 for a warm engine.

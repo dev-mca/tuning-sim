@@ -13,6 +13,7 @@ import numpy as np
 from tuning_lab import units
 from tuning_lab.ecu import Tune
 from tuning_lab.engine_definition import EngineDefinition
+from tuning_lab.exhaust_system import ExhaustSystem
 from tuning_lab.mvm import torque_to_bmep_pa
 from tuning_lab.simulation import EngineSimulation, SimulationState
 from tuning_lab.table import Table2D
@@ -129,6 +130,7 @@ def run_sweep(
     sample_step_rpm: float = DEFAULT_SAMPLE_STEP_RPM,
     settle_time_s: float = DEFAULT_SETTLE_TIME_S,
     primary_length_m: float | None = None,
+    exhaust_system: ExhaustSystem | None = None,
 ) -> SweepResult:
     """sweep: hold the start speed until settled, then ramp the setpoint (research.md §2.12).
 
@@ -141,6 +143,8 @@ def run_sweep(
     simulation = EngineSimulation(definition, tune, true_ve, initial_speed_rad_s=start)
     if primary_length_m is not None:
         simulation.set_primary_length_m(primary_length_m)
+    if exhaust_system is not None:
+        simulation.set_exhaust_system(exhaust_system)
     dt = simulation.time_step_s
     controller = SpeedController(definition.inertia_kg_m2)
     torque_filter = LowPassFilter(MEASUREMENT_FILTER_TIME_CONSTANT_S, dt)

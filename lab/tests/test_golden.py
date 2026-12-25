@@ -18,6 +18,7 @@ from tuning_lab.golden import (
     LAUNCH_COLUMNS,
     LAUNCH_FILE_NAME,
     LONG_HEADER_SWEEP,
+    OPEN_EXHAUST_SWEEP,
     OVERRUN_COLUMNS,
     OVERRUN_FILE_NAME,
     PRESET_SWEEPS,
@@ -108,7 +109,7 @@ def test_scenario_golden_files_are_up_to_date(
 
 
 @pytest.mark.parametrize(
-    "spec", [*PRESET_SWEEPS, LONG_HEADER_SWEEP], ids=lambda spec: spec.file_name
+    "spec", [*PRESET_SWEEPS, LONG_HEADER_SWEEP, OPEN_EXHAUST_SWEEP], ids=lambda spec: spec.file_name
 )
 def test_sweep_golden_files_are_up_to_date(spec: GoldenSweepSpec) -> None:
     header, rows = parse((GOLDEN_DIR / spec.file_name).read_text(encoding="utf-8"))
