@@ -1,0 +1,204 @@
+{
+  "id": "v8_50_crossplane_na",
+  "name": "5.0 l crossplane V8, naturally aspirated",
+  "_assumption": "Modern four-valve muscle car V8, about 300 kW (research.md §10); estimates, not a production engine.",
+  "cylinders": 8,
+  "layout": "V",
+  "bankAngle_deg": 90,
+  "bore_m": 0.0922,
+  "stroke_m": 0.0927,
+  "conrodLength_m": 0.151,
+  "_assumption_conrodLength": "Rod/stroke ratio 1.63, typical for a modern 5.0 l V8.",
+  "compressionRatio": 11.0,
+  "firingOrder": [
+    1,
+    8,
+    7,
+    2,
+    6,
+    5,
+    4,
+    3
+  ],
+  "firingAngles_deg": [
+    0,
+    270,
+    630,
+    540,
+    450,
+    360,
+    180,
+    90
+  ],
+  "valveTiming_deg": {
+    "_reference": "Crank angle after the cylinder's own firing TDC, 0..720 deg.",
+    "_assumption": "Typical fixed cam timing without VANOS.",
+    "evo": 130,
+    "evc": 370,
+    "ivo": 350,
+    "ivc": 590
+  },
+  "valves": {
+    "_assumption": "Four-valve head: intake 38 %, exhaust 33 % of the bore (research.md §7.4).",
+    "intake": {
+      "count": 2,
+      "diameter_m": 0.036,
+      "maxLift_m": 0.011,
+      "dischargeCoefficient": 0.65
+    },
+    "exhaust": {
+      "count": 2,
+      "diameter_m": 0.031,
+      "maxLift_m": 0.0105,
+      "dischargeCoefficient": 0.65
+    }
+  },
+  "idle_rpm": 700,
+  "revLimit_rpm": 7000,
+  "revLimitHysteresis_rpm": 100,
+  "overrunFuelCut": {
+    "_assumption": "Typical deceleration fuel cut: throttle closed and speed above enter_rpm cuts fuel; fuel returns below exit_rpm (above idle, so the engine does not stall) or when the throttle opens (research.md §3.3).",
+    "enter_rpm": 1500,
+    "exit_rpm": 1100,
+    "closedThrottle": 0.02
+  },
+  "afterburn": {
+    "_assumption": "research.md §2.10a: share of fuel still burning at EVO grows above 25 deg retard vs MBT (idle torque reserve is 20 deg and must not count), up to 60 % at 37 deg; half of it burns in the exhaust; catalyst follows the exhaust temperature with 10 s. Tuned assumptions [prüfen]. The catalyst starts warm (engine already driven), but below the light-off for pops.",
+    "lateCombustionStart_deg": 25.0,
+    "lateCombustionSpan_deg": 20.0,
+    "lateCombustionMax": 0.6,
+    "afterburnEfficiency": 0.5,
+    "catalystTimeConstant_s": 10.0,
+    "catalystInitial_C": 430.0
+  },
+  "drivetrain": {
+    "_assumption": "Heavy rear-wheel-drive coupe with a long final drive (research.md §8).",
+    "gearRatios": [
+      2.97,
+      2.07,
+      1.43,
+      1.0,
+      0.71,
+      0.57
+    ],
+    "finalDriveRatio": 3.42,
+    "efficiency": 0.9,
+    "wheelRadius_m": 0.32,
+    "vehicleMass_kg": 1850.0,
+    "wheelInertia_kg_m2": 6.5,
+    "dragArea_m2": 0.65,
+    "rollingResistance": 0.012,
+    "clutchMaxTorque_Nm": 1400.0,
+    "clutchReleaseTime_s": 0.4,
+    "shiftTime_s": 0.15,
+    "shiftEngageTime_s": 0.15,
+    "launchMaxSpeed_kmh": 5.0,
+    "stallSpeed_rpm": 350.0,
+    "brakeMaxDeceleration_m_s2": 9.0,
+    "brakeHoldFactor": 2.5,
+    "_assumption_brake": "Full brake decelerates the moving car with about 0.9 g (tyre grip). Standing, the brake holds the driven wheels directly, so its torque (not the grip) counts: about 2.5x the grip-limited force [prüfen]."
+  },
+  "inertia_kg_m2": 0.32,
+  "_assumption_inertia": "Crank train plus dual-mass flywheel, research.md §2.11 gives 0.15-0.25 kg m^2.",
+  "intake": {
+    "_assumption": "Manifold volume incl. plenum and runners; throttle body size typical for 3.0 l.",
+    "manifoldVolume_m3": 0.006,
+    "throttleDiameter_m": 0.08,
+    "throttleClosedAngle_deg": 7.0,
+    "throttleDischargeCoefficient": 0.8,
+    "throttleLeakArea_m2": 3e-05
+  },
+  "combustion": {
+    "_assumption": "research.md §2.6/§2.7/§2.10. indicatedEfficiencyBase at MBT and lambda 1; lambda factor is a parabola with its maximum at lambdaOptimum.",
+    "indicatedEfficiencyBase": 0.4,
+    "lambdaOptimum": 0.88,
+    "lambdaCurvature": 2.5,
+    "ignitionCurvature_per_deg2": 0.0005,
+    "coolingFraction": 0.28
+  },
+  "friction": {
+    "_assumption": "Form of the Heywood correlation (research.md §2.8), fmep = c0 + c1*(N/1000) + c2*(N/1000)^2, but with lower coefficients for a modern low-friction engine. Calibrated so that bmep and peak power land in research.md §10. [prüfen]",
+    "fmep_c0_kPa": 55.0,
+    "fmep_c1_kPa_per_krpm": 8.0,
+    "fmep_c2_kPa_per_krpm2": 1.2
+  },
+  "knock": {
+    "_assumption": "research.md §4.3: knock limit relative to MBT at 100 kPa, 25 degC, 95 RON, lambda 0.88, chosen so that the stock ignition just does not knock (margin 1.5 deg). Slopes are typical magnitudes [prüfen]: about 1 deg per RON, 0.15 deg per kPa, 1 deg per 7 K.",
+    "limit_rpm": [
+      800,
+      1500,
+      2500,
+      3500,
+      4500,
+      5500,
+      6500,
+      7500
+    ],
+    "limitOffset_deg": [
+      -0.5,
+      -2.5,
+      -2.5,
+      -1.5,
+      -0.5,
+      0.0,
+      0.5,
+      0.5
+    ],
+    "pressureSlope_deg_per_kPa": 0.15,
+    "temperatureSlope_deg_per_K": 0.15,
+    "octaneSlope_deg_per_RON": 1.0,
+    "lambdaSlope_deg": 15.0,
+    "referenceOctane_RON": 95.0,
+    "referenceLambda": 0.88,
+    "scale_deg": 3.0,
+    "torqueLossPerIndex": 0.06
+  },
+  "accessoryTorque_Nm": 12.0,
+  "_assumption_accessoryTorque": "Alternator, water pump, oil pump drive (T_aux in research.md §2.9), taken as constant.",
+  "exhaust": {
+    "_assumption": "Backpressure grows with the square of the exhaust mass flow: p_exh = p_amb + k * mdot^2, about +15 kPa at 0.2 kg/s.",
+    "backpressureCoefficient_Pa_s2_per_kg2": 90000.0,
+    "manifold": "4-into-1 x2, separate pipes per bank",
+    "primaryLength_m": [
+      0.62,
+      0.6,
+      0.55,
+      0.57,
+      0.5,
+      0.52,
+      0.58,
+      0.6
+    ],
+    "primaryDiameter_m": 0.044,
+    "collectorGroups": [
+      [
+        1,
+        3,
+        5,
+        7
+      ],
+      [
+        2,
+        4,
+        6,
+        8
+      ]
+    ],
+    "_assumption_pipes": "Pipe after each collector and the common pipe after the Y-piece (incl. muffler and tailpipe), typical lengths; used by the sound model (research.md §6.3).",
+    "collectorLength_m": 2.6,
+    "collectorDiameter_m": 0.065,
+    "mergeGroups": false,
+    "tailpipeLength_m": 1.8,
+    "tailpipeDiameter_m": 0.065,
+    "pulses": "tables/v8_50_crossplane_na/exhaustPulses.json"
+  },
+  "tables": {
+    "ve": "tables/v8_50_crossplane_na/ve.json",
+    "lambdaTarget": "tables/v8_50_crossplane_na/lambdaTarget.json",
+    "ignition": "tables/v8_50_crossplane_na/ignition.json",
+    "ignitionMbt": "tables/v8_50_crossplane_na/ignitionMbt.json",
+    "headerGain": "tables/v8_50_crossplane_na/headerGain.json"
+  },
+  "_firingAngles": "Odd cylinders sit in the left bank, even ones in the right. Crossplane: each bank fires at uneven 90/180/270 deg intervals, which is the V8 burble (§1.3).",
+  "_generated": "lab/scripts/generate_presets.py (edit there)"
+}

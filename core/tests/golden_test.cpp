@@ -83,11 +83,13 @@ TEST_CASE("full-load sweeps match the Python golden files") {
         double speedTo_rpm;
         std::optional<double> primaryLength_m = std::nullopt; // another exhaust manifold
     };
-    // Same parameters as I6_30_NA_SWEEP and CHARGED_SWEEPS in lab/src/tuning_lab/golden.py.
+    // Same parameters as I6_30_NA_SWEEP and PRESET_SWEEPS in lab/src/tuning_lab/golden.py.
     for (const Sweep& sweep :
          {Sweep{"i6_30_na", 7000.0}, Sweep{"i6_30_turbo", 6900.0}, Sweep{"i4_20_turbo", 6700.0},
           Sweep{"i6_30_roots", 6900.0}, Sweep{"i6_30_centrifugal", 6900.0},
-          Sweep{"v8_62_supercharged", 6400.0}, Sweep{"i6_30_na", 7000.0, 0.95}}) {
+          Sweep{"v8_62_supercharged", 6400.0}, Sweep{"i4_20_na", 6900.0},
+          Sweep{"v8_50_crossplane_na", 6900.0}, Sweep{"v8_50_flatplane_na", 8100.0},
+          Sweep{"boxer4_20_turbo", 6900.0}, Sweep{"i6_30_na", 7000.0, 0.95}}) {
         CAPTURE(sweep.engineId);
         const std::string variant = sweep.primaryLength_m ? "_long_header_sweep" : "_sweep";
         const Csv golden =

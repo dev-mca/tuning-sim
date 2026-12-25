@@ -16,7 +16,10 @@ const TORQUE_CHART_HEIGHT_PX = 190;
 const POWER_CHART_HEIGHT_PX = 210;
 
 const SWEEP_RATES_RPM_S = [300, 600, 1200] as const;
-const DEFAULT_SWEEP = { rpmFrom: 1000, rpmTo: 7000, rate_rpm_s: 600 };
+const DEFAULT_REV_LIMIT_RPM = 7000;
+/** `rpmTo` until the user enters one: every engine sweeps up to its own limiter. */
+const UP_TO_THE_LIMITER_RPM = Number.MAX_SAFE_INTEGER;
+const DEFAULT_SWEEP = { rpmFrom: 1000, rpmTo: UP_TO_THE_LIMITER_RPM, rate_rpm_s: 600 };
 
 export function DynoPanel() {
   const { runs, sweep, hello } = useSnapshot();
@@ -24,7 +27,7 @@ export function DynoPanel() {
   const [hoverRpm, setHoverRpm] = useState<number | null>(null);
   const [sweepRequest, setSweepRequest] = useState(DEFAULT_SWEEP);
   const [rollerGear, setRollerGear] = useState(DEFAULT_ROLLER_GEAR);
-  const revLimit = hello?.engine.revLimit_rpm ?? DEFAULT_SWEEP.rpmTo;
+  const revLimit = hello?.engine.revLimit_rpm ?? DEFAULT_REV_LIMIT_RPM;
   // Engines with a lower limiter get a shorter sweep instead of an invalid range.
   const request = { ...sweepRequest, rpmTo: Math.min(sweepRequest.rpmTo, revLimit) };
 
